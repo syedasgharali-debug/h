@@ -1,0 +1,6 @@
+{
+  "name": "GLORYA — Handcrafted Luxury Candles",
+  "description": "GLORYA — Little Details, Beautiful Moments. Minimalist handcrafted soy wax candles in ceramic vessels, featuring the Winter Wonderland Candle and 20 signature pieces.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
