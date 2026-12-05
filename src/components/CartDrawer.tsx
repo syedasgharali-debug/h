@@ -212,7 +212,7 @@ export function CartDrawer({
                   <ArrowLeft className="w-4 h-4" strokeWidth={1.25} />
                 </button>
               )}
-              <h2 className="font-serif font-normal text-2xl text-[#171717]">
+              <h2 className="font-serif font-medium text-2xl tracking-tight text-[#171717]">
                 {step === 'bag' && `Shopping Bag (${totalCount})`}
                 {step === 'checkout' && 'India Delivery & Payment'}
                 {step === 'confirmed' && 'Order Confirmed'}
@@ -262,11 +262,11 @@ export function CartDrawer({
                       strokeWidth={1.25}
                       aria-hidden="true"
                     />
-                    <p className="font-serif text-3xl font-light text-[#171717]">
+                    <p className="font-serif text-3xl font-light tracking-tight text-[#171717]">
                       Your bag is empty
                     </p>
-                    <p className="mt-2 text-sm text-[#171717] max-w-[260px]">
-                      Explore 20 handcrafted Indian luxury candles starting at ₹1,299.
+                    <p className="mt-2 font-sans font-light text-sm text-[#171717] max-w-[260px]">
+                      Explore 20 handcrafted Indian luxury candles starting at ₹1,199.
                     </p>
                     <button
                       type="button"
@@ -617,10 +617,10 @@ export function CartDrawer({
                 <p className="text-xs font-semibold tracking-[0.1em] text-[#064E3B] tabular-nums">
                   ORDER {confirmedOrder.id} CONFIRMED
                 </p>
-                <h3 className="mt-2 font-serif font-light text-3xl sm:text-4xl text-[#171717]">
+                <h3 className="mt-2 font-serif font-light text-3xl sm:text-4xl tracking-tight leading-[1.1] text-[#171717]">
                   Thank you, {confirmedOrder.shipping.fullName}
                 </h3>
-                <p className="mt-3 text-sm leading-relaxed text-[#171717]">
+                <p className="mt-3 font-sans font-light text-sm leading-relaxed text-[#171717]">
                   Your handcrafted GLORYA order is scheduled for atelier dispatch. Track live progress anytime inside My Account.
                 </p>
 

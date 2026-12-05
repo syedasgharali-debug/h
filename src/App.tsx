@@ -144,18 +144,33 @@ export default function App() {
     }
   }, [cartItems]);
 
-  // Listen for hash changes (#admin, #account, #craft, #/candle/slug)
+  // Listen for hash changes (#admin, #account, #craft, #about, #/candle/slug)
   useEffect(() => {
-    const onHashChange = () => {
+    const syncHash = () => {
+      const rawHash = window.location.hash.trim();
       const next = parseHashRoute();
       setRoute(next);
       if (next.view === 'account') setActiveNav('account');
-      if (next.view === 'craft') setActiveNav('craft');
-      if (next.view === 'candle') setActiveNav(next.candle.isFlagship ? 'winter' : 'shop');
-      if (next.view === 'store') setActiveNav('home');
+      else if (next.view === 'craft') setActiveNav('craft');
+      else if (next.view === 'candle') setActiveNav(next.candle.isFlagship ? 'winter' : 'shop');
+      else if (rawHash === '#about' || rawHash === '#about-glorya') {
+        setActiveNav('about');
+        window.setTimeout(() => {
+          document.getElementById('about-glorya')?.scrollIntoView({
+            behavior: 'smooth',
+            block: 'start',
+          });
+        }, 40);
+      } else {
+        setActiveNav('home');
+      }
     };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    const initialHash = window.location.hash.trim();
+    if (initialHash === '#about' || initialHash === '#about-glorya') {
+      syncHash();
+    }
+    window.addEventListener('hashchange', syncHash);
+    return () => window.removeEventListener('hashchange', syncHash);
   }, []);
 
   const totalCartCount = useMemo(
