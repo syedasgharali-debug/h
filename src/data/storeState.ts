@@ -1,0 +1,357 @@
+import { Candle, CandleCollection, CANDLES, STUDIO_IMAGERY } from './candles';
+
+export interface ProductOverride {
+  price?: number;
+  originalPrice?: number;
+  available?: boolean;
+  collection?: CandleCollection;
+  image?: string;
+}
+
+export type ProductOverrideMap = Record<string, ProductOverride>;
+
+export interface ContactInquiry {
+  id: string;
+  fullName: string;
+  email: string;
+  subject: string;
+  message: string;
+  createdAt: string;
+  status: 'New' | 'Reviewed' | 'Resolved';
+  webhookDelivered?: boolean;
+}
+
+export interface NewsletterSubscriber {
+  id: string;
+  email: string;
+  source: 'homepage' | 'footer' | 'bath-body-waitlist';
+  createdAt: string;
+}
+
+export interface SiteContentConfig {
+  featuredProductIds: string[]; // Admin-selected 4–6 products for Homepage Section 3
+  featuredCollectionSlug: CollectionSlug; // Admin-selected collection for Homepage Section 4
+  ourStoryHeroSubtitle: string;
+  ourStoryIntro: string;
+  aboutUsSummary: string;
+  contactEmail: string;
+  contactPhone: string;
+  contactAddress: string;
+  contactHours: string;
+}
+
+export type CollectionSlug =
+  | 'candles'
+  | 'bath-body'
+  | 'gift-sets'
+  | 'festive'
+  | 'sculptural'
+  | 'premium-gifts'
+  | 'botanical'
+  | 'woody-amber'
+  | 'floral-citrus';
+
+export interface CollectionMeta {
+  slug: CollectionSlug;
+  title: string;
+  eyebrow: string;
+  description: string;
+  bannerImage: string;
+  collectionFilter?: CandleCollection;
+  isSpecial?: 'all-candles' | 'gift-sets' | 'bath-body';
+}
+
+export const COLLECTION_META_MAP: Record<CollectionSlug, CollectionMeta> = {
+  candles: {
+    slug: 'candles',
+    title: 'All Candles',
+    eyebrow: 'COMPLETE CANDLE COLLECTION',
+    description:
+      'Every small-batch scented candle poured at the GLORYA Mumbai studio — from festive sculpted silhouettes and fluted pillars to botanical ceramic vessels.',
+    bannerImage: CANDLES[4]?.image ?? STUDIO_IMAGERY.heroWinter,
+    isSpecial: 'all-candles',
+  },
+  festive: {
+    slug: 'festive',
+    title: 'Festive Collection',
+    eyebrow: 'CELEBRATION & SEASONAL EDITIONS',
+    description:
+      'Handcrafted festive editions designed to illuminate Diwali gatherings, winter celebrations, and intimate home rituals — featuring Mini Bubble, Ladoo Luxe, and Winter Wonderland.',
+    bannerImage: CANDLES[0]?.image ?? STUDIO_IMAGERY.winterEmeraldGlass,
+    collectionFilter: 'Festive Collection',
+  },
+  sculptural: {
+    slug: 'sculptural',
+    title: 'Sculptural Collection',
+    eyebrow: 'ARCHITECTURAL WAX FORMS',
+    description:
+      'Statement sculptural candles crafted with fluted silhouettes and dramatic vertical presence — poured to elevate dining tables, consoles, and serene interiors.',
+    bannerImage: CANDLES[2]?.image ?? STUDIO_IMAGERY.flutedBeige,
+    collectionFilter: 'Sculptural Collection',
+  },
+  'premium-gifts': {
+    slug: 'premium-gifts',
+    title: 'Premium Gift Collection',
+    eyebrow: 'CURATED KEEPSAKE BOXES',
+    description:
+      'Ribbon-finished keepsake presentation sets featuring delicate hand-poured floral forms and refined fragrance profiles tailored for weddings, housewarmings, and milestone gifting.',
+    bannerImage: CANDLES[3]?.image ?? STUDIO_IMAGERY.winterSculpted,
+    collectionFilter: 'Premium Gift Collection',
+  },
+  'gift-sets': {
+    slug: 'gift-sets',
+    title: 'Gift Sets',
+    eyebrow: 'THE ART OF GIFTING',
+    description:
+      'Ready-to-gift boxed sets and sculptural keepsakes handcrafted for Diwali hampers, bridal favours, and thoughtful occasions across India.',
+    bannerImage: CANDLES[3]?.image ?? STUDIO_IMAGERY.winterSculpted,
+    isSpecial: 'gift-sets',
+  },
+  'bath-body': {
+    slug: 'bath-body',
+    title: 'Bath & Body',
+    eyebrow: 'ATELIER PREVIEW · COMING SOON',
+    description:
+      'Botanical bath salts, hand-milled soaps, and body oils currently in small-batch formulation at our Mumbai studio.',
+    bannerImage: STUDIO_IMAGERY.atelierPouring,
+    isSpecial: 'bath-body',
+  },
+  botanical: {
+    slug: 'botanical',
+    title: 'Botanical',
+    eyebrow: 'VERDANT & HERBAL NOTES',
+    description:
+      'Crisp green fig leaf, crushed eucalyptus, garden rosemary, and serene herbal accords poured in clean-burning soy and coconut wax.',
+    bannerImage: STUDIO_IMAGERY.winterEmeraldGlass,
+    collectionFilter: 'Botanical',
+  },
+  'woody-amber': {
+    slug: 'woody-amber',
+    title: 'Woody & Amber',
+    eyebrow: 'WARM RESINOUS DEPTH',
+    description:
+      'Smoked Mysore sandalwood, Atlas cedar, roasted oud, and warm amber compositions tailored for meditative evenings and architectural spaces.',
+    bannerImage: STUDIO_IMAGERY.obsidianNoir,
+    collectionFilter: 'Woody & Amber',
+  },
+  'floral-citrus': {
+    slug: 'floral-citrus',
+    title: 'Floral & Citrus',
+    eyebrow: 'LUMINOUS BLOOMS & ZEST',
+    description:
+      'Velvet rose petals, coastal neroli, jasmine sambac, and bright bergamot blends that refresh interiors with understated radiance.',
+    bannerImage: STUDIO_IMAGERY.flutedBeige,
+    collectionFilter: 'Floral & Citrus',
+  },
+};
+
+export const CORE_COLLECTIONS: CollectionSlug[] = [
+  'festive',
+  'sculptural',
+  'premium-gifts',
+  'botanical',
+  'woody-amber',
+  'floral-citrus',
+];
+
+export const COLLECTION_NAME_TO_SLUG: Record<CandleCollection, CollectionSlug> = {
+  'Festive Collection': 'festive',
+  'Sculptural Collection': 'sculptural',
+  'Premium Gift Collection': 'premium-gifts',
+  Winter: 'festive',
+  Botanical: 'botanical',
+  'Woody & Amber': 'woody-amber',
+  'Floral & Citrus': 'floral-citrus',
+};
+
+export const DEFAULT_FEATURED_PRODUCT_IDS: string[] = [
+  'glorya-01', // Mini Bubble Candle Set of 4
+  'glorya-02', // Ladoo Luxe Candle Set
+  'glorya-03', // Sculpted Fluted Pillar Candle
+  'glorya-05', // Winter Wonderland Candle
+];
+
+export const DEFAULT_SITE_CONTENT: SiteContentConfig = {
+  featuredProductIds: DEFAULT_FEATURED_PRODUCT_IDS,
+  featuredCollectionSlug: 'premium-gifts',
+  ourStoryHeroSubtitle:
+    'Born from a devotion to quiet daily rituals and sculptural wax craft, GLORYA brings together tactile silhouettes, clean-burning soy blends, and refined botanical fragrance.',
+  ourStoryIntro:
+    'GLORYA began with a simple belief: the objects that live in your home should invite stillness. Every candle is poured by hand in small batches at our Mumbai studio — shaped with patient attention to proportion, scent throw, and the gentle light of an unhurried flame.',
+  aboutUsSummary:
+    'GLORYA is a handcrafted Indian candle and home fragrance house dedicated to small-batch soy and botanical wax creations, sculptural pillars, ceramic vessels, and curated gift sets delivered Pan-India.',
+  contactEmail: 'concierge@glorya.in',
+  contactPhone: '+91 98765 43210',
+  contactAddress: 'Studio 14, Kala Ghoda, Fort, Mumbai 400001, Maharashtra, India',
+  contactHours: 'Monday – Saturday · 10:00 AM – 7:00 PM IST',
+};
+
+export const PRODUCT_OVERRIDES_KEY = 'glorya_product_overrides_v1';
+export const SITE_CONTENT_KEY = 'glorya_site_content_v1';
+export const INQUIRIES_STORAGE_KEY = 'glorya_contact_inquiries_v1';
+export const NEWSLETTER_STORAGE_KEY = 'glorya_newsletter_subscribers_v1';
+
+export type ManagedCandle = Candle & {
+  available: boolean;
+  originalPrice?: number;
+  fragranceFamily: string;
+  normalizedProductType: string;
+};
+
+export function deriveFragranceFamily(candle: Candle): string {
+  const combined = `${candle.fragrance ?? ''} ${candle.scentSummary} ${candle.collection}`.toLowerCase();
+  if (combined.includes('lavender') || combined.includes('rose')) {
+    return 'Lavender & Rose';
+  }
+  if (combined.includes('pine') || combined.includes('vanilla') || combined.includes('winter')) {
+    return 'Winter Pine & Vanilla';
+  }
+  if (candle.collection === 'Woody & Amber') return 'Woody & Amber';
+  if (candle.collection === 'Botanical') return 'Botanical & Herbal';
+  if (candle.collection === 'Floral & Citrus') return 'Floral & Citrus';
+  return 'Signature Botanical';
+}
+
+export function deriveProductType(candle: Candle): string {
+  if (candle.productType) {
+    if (candle.productType.toLowerCase().includes('pillar')) return 'Sculptural Pillar Candle';
+    if (candle.productType.toLowerCase().includes('ceramic')) return 'Ceramic Vessel Candle';
+    return 'Decorative Scented Candle';
+  }
+  return 'Artisan Vessel Candle';
+}
+
+export function applyProductOverrides(
+  baseCandles: Candle[],
+  overrides: ProductOverrideMap
+): ManagedCandle[] {
+  return baseCandles.map((candle) => {
+    const ov = overrides[candle.id];
+    const merged: Candle = {
+      ...candle,
+      price: typeof ov?.price === 'number' && ov.price > 0 ? ov.price : candle.price,
+      collection: ov?.collection ?? candle.collection,
+      image: ov?.image && ov.image.trim() ? ov.image.trim() : candle.image,
+    };
+    return {
+      ...merged,
+      available: ov?.available !== undefined ? ov.available : true,
+      originalPrice:
+        typeof ov?.originalPrice === 'number' && ov.originalPrice > merged.price
+          ? ov.originalPrice
+          : undefined,
+      fragranceFamily: deriveFragranceFamily(merged),
+      normalizedProductType: deriveProductType(merged),
+    };
+  });
+}
+
+export function getCandlesForCollection(
+  candles: ManagedCandle[],
+  slug: CollectionSlug
+): ManagedCandle[] {
+  const meta = COLLECTION_META_MAP[slug];
+  if (!meta) return [];
+  if (meta.isSpecial === 'all-candles') return candles;
+  if (meta.isSpecial === 'gift-sets') {
+    return candles.filter(
+      (c) =>
+        c.collection === 'Premium Gift Collection' ||
+        c.collection === 'Festive Collection' ||
+        c.collection === 'Sculptural Collection'
+    );
+  }
+  if (meta.isSpecial === 'bath-body') {
+    return [];
+  }
+  if (meta.collectionFilter) {
+    return candles.filter((c) => c.collection === meta.collectionFilter);
+  }
+  return [];
+}
+
+export function loadProductOverrides(): ProductOverrideMap {
+  try {
+    const raw = window.localStorage.getItem(PRODUCT_OVERRIDES_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as ProductOverrideMap;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveProductOverrides(overrides: ProductOverrideMap): void {
+  try {
+    window.localStorage.setItem(PRODUCT_OVERRIDES_KEY, JSON.stringify(overrides));
+  } catch {
+    // Safe fallback
+  }
+}
+
+export function loadSiteContent(): SiteContentConfig {
+  try {
+    const raw = window.localStorage.getItem(SITE_CONTENT_KEY);
+    if (!raw) return DEFAULT_SITE_CONTENT;
+    const parsed = JSON.parse(raw) as Partial<SiteContentConfig>;
+    const validIds = Array.isArray(parsed.featuredProductIds)
+      ? parsed.featuredProductIds.filter((id) => CANDLES.some((c) => c.id === id))
+      : DEFAULT_FEATURED_PRODUCT_IDS;
+    return {
+      ...DEFAULT_SITE_CONTENT,
+      ...parsed,
+      featuredProductIds:
+        validIds.length >= 4 && validIds.length <= 6
+          ? validIds
+          : DEFAULT_FEATURED_PRODUCT_IDS,
+    };
+  } catch {
+    return DEFAULT_SITE_CONTENT;
+  }
+}
+
+export function saveSiteContent(content: SiteContentConfig): void {
+  try {
+    window.localStorage.setItem(SITE_CONTENT_KEY, JSON.stringify(content));
+  } catch {
+    // Safe fallback
+  }
+}
+
+export function loadInquiries(): ContactInquiry[] {
+  try {
+    const raw = window.localStorage.getItem(INQUIRIES_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as ContactInquiry[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveInquiries(inquiries: ContactInquiry[]): void {
+  try {
+    window.localStorage.setItem(INQUIRIES_STORAGE_KEY, JSON.stringify(inquiries));
+  } catch {
+    // Safe fallback
+  }
+}
+
+export function loadSubscribers(): NewsletterSubscriber[] {
+  try {
+    const raw = window.localStorage.getItem(NEWSLETTER_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as NewsletterSubscriber[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveSubscribers(subscribers: NewsletterSubscriber[]): void {
+  try {
+    window.localStorage.setItem(NEWSLETTER_STORAGE_KEY, JSON.stringify(subscribers));
+  } catch {
+    // Safe fallback
+  }
+}

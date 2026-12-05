@@ -32,6 +32,8 @@ export function CandleArtwork({
           <img
             src={src}
             alt={`${candle.name} — GLORYA ${candle.collection} Collection`}
+            loading="lazy"
+            decoding="async"
             referrerPolicy="no-referrer"
             onError={() => setImgFailed(true)}
             className="w-full h-full object-cover"
@@ -60,6 +62,8 @@ export function CandleArtwork({
           <img
             src={src}
             alt={`${candle.name} — GLORYA ${candle.collection} Collection`}
+            loading="lazy"
+            decoding="async"
             referrerPolicy="no-referrer"
             onError={() => setImgFailed(true)}
             className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"

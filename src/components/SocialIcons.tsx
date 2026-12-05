@@ -3,7 +3,9 @@ import type { SVGProps } from 'react';
 export const WHATSAPP_CONCIERGE_URL =
   'https://wa.me/919876543210?text=Hello%20GLORYA%2C%20I%20would%20like%20to%20enquire%20about%20your%20candles.';
 
-export const GLORYA_SOCIAL_HANDLE = '@glorya.candles';
+export const INSTAGRAM_URL = 'https://www.instagram.com/glorya_candle';
+
+export const GLORYA_SOCIAL_HANDLE = '@glorya_candle';
 
 export type SocialPlatform = 'instagram' | 'facebook' | 'pinterest' | 'whatsapp';
 
@@ -18,19 +20,19 @@ export const GLORYA_SOCIAL_LINKS: SocialLinkItem[] = [
   {
     id: 'instagram',
     label: 'Instagram',
-    handle: '@glorya.candles',
-    href: 'https://instagram.com/glorya.candles',
+    handle: '@glorya_candle',
+    href: INSTAGRAM_URL,
   },
   {
     id: 'facebook',
     label: 'Facebook',
-    handle: '@glorya.candles',
+    handle: '@glorya_candle',
     href: 'https://facebook.com/glorya.candles',
   },
   {
     id: 'pinterest',
     label: 'Pinterest',
-    handle: '@glorya.candles',
+    handle: '@glorya_candle',
     href: 'https://pinterest.com/gloryacandles',
   },
   {

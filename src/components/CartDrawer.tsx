@@ -78,6 +78,23 @@ export function CartDrawer({
     }
   }, [activeCustomer]);
 
+  // Prevent background scrolling and support Escape key while drawer is open
+  useEffect(() => {
+    if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !phonePeOpen) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isOpen, phonePeOpen, onClose]);
+
   if (!isOpen) return null;
 
   const subtotal = items.reduce((sum, item) => sum + item.candle.price * item.quantity, 0);

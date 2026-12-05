@@ -18,8 +18,14 @@ interface CustomerPortalProps {
     phone: string;
     password: string;
   }) => { ok: boolean; message?: string };
+  onResetPassword: (
+    email: string,
+    phone: string,
+    newPassword: string
+  ) => { ok: boolean; message?: string };
   onSignOut: () => void;
   onViewInvoice: (order: Order) => void;
+  onNavigateTrackOrder: () => void;
   onBackToStore: () => void;
 }
 
@@ -28,16 +34,19 @@ export function CustomerPortal({
   orders,
   onSignIn,
   onSignUp,
+  onResetPassword,
   onSignOut,
   onViewInvoice,
+  onNavigateTrackOrder,
   onBackToStore,
 }: CustomerPortalProps) {
-  const [authTab, setAuthTab] = useState<'signin' | 'signup'>('signin');
+  const [authTab, setAuthTab] = useState<'signin' | 'signup' | 'recover'>('signin');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
+  const [authSuccess, setAuthSuccess] = useState('');
 
   const customerOrders = activeCustomer
     ? orders.filter(
@@ -49,6 +58,7 @@ export function CustomerPortal({
   const handleAuthSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError('');
+    setAuthSuccess('');
 
     if (authTab === 'signin') {
       const res = onSignIn(email.trim(), password);
@@ -67,6 +77,18 @@ export function CustomerPortal({
     }
     if (password.length < 6) {
       setAuthError('Password must be at least 6 characters.');
+      return;
+    }
+
+    if (authTab === 'recover') {
+      const res = onResetPassword(email.trim(), cleanPhone, password);
+      if (!res.ok) {
+        setAuthError(res.message || 'Unable to verify account details.');
+      } else {
+        setPassword('');
+        setAuthSuccess('Your password has been updated. You may now sign in with your new password.');
+        setAuthTab('signin');
+      }
       return;
     }
 
@@ -118,11 +140,15 @@ export function CustomerPortal({
               <p className="text-[11px] font-semibold tracking-[0.14em] text-[#064E3B]">
                 CLIENT ATELIER ACCOUNT
               </p>
-              <h1 className="mt-2 font-serif font-light text-3xl sm:text-4xl text-[#171717]">
-                {authTab === 'signin' ? 'Sign In to My Orders' : 'Create Your Account'}
+              <h1 className="mt-2 font-serif font-light text-3xl sm:text-4xl tracking-tight text-[#171717]">
+                {authTab === 'signin' && 'Sign In to My Orders'}
+                {authTab === 'signup' && 'Create Your Account'}
+                {authTab === 'recover' && 'Recover Account Password'}
               </h1>
               <p className="mt-2 text-xs leading-relaxed text-[#171717]">
-                Track your handcrafted GLORYA shipments in real time and download GST tax invoices.
+                {authTab === 'recover'
+                  ? 'Verify your registered email address and 10-digit mobile number to set a new password.'
+                  : 'Track your handcrafted GLORYA shipments in real time and download GST tax invoices.'}
               </p>
             </div>
 
@@ -132,6 +158,7 @@ export function CustomerPortal({
                 onClick={() => {
                   setAuthTab('signin');
                   setAuthError('');
+                  setAuthSuccess('');
                 }}
                 className={`min-h-[46px] text-xs font-medium tracking-[0.08em] cursor-pointer transition-colors ${
                   authTab === 'signin'
@@ -146,6 +173,7 @@ export function CustomerPortal({
                 onClick={() => {
                   setAuthTab('signup');
                   setAuthError('');
+                  setAuthSuccess('');
                 }}
                 className={`min-h-[46px] text-xs font-medium tracking-[0.08em] cursor-pointer transition-colors ${
                   authTab === 'signup'
@@ -158,6 +186,15 @@ export function CustomerPortal({
             </div>
 
             <form onSubmit={handleAuthSubmit} className="p-6 sm:p-8 space-y-4">
+              {authSuccess && (
+                <div
+                  role="status"
+                  className="p-3.5 bg-[#064E3B] border border-[#171717] text-xs font-medium text-[#FFFFFF]"
+                >
+                  {authSuccess}
+                </div>
+              )}
+
               {authError && (
                 <div
                   role="alert"
@@ -199,10 +236,10 @@ export function CustomerPortal({
                 />
               </div>
 
-              {authTab === 'signup' && (
+              {(authTab === 'signup' || authTab === 'recover') && (
                 <div>
                   <label htmlFor="cust-phone" className="block text-xs font-medium text-[#171717] mb-1.5">
-                    Mobile Number (+91)
+                    {authTab === 'recover' ? 'Registered Mobile Number (+91)' : 'Mobile Number (+91)'}
                   </label>
                   <div className="flex">
                     <span className="min-h-[44px] px-3 bg-[#D8C3A5] border border-r-0 border-[#171717] inline-flex items-center text-xs font-medium tabular-nums">
@@ -224,9 +261,24 @@ export function CustomerPortal({
               )}
 
               <div>
-                <label htmlFor="cust-password" className="block text-xs font-medium text-[#171717] mb-1.5">
-                  Password
-                </label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label htmlFor="cust-password" className="block text-xs font-medium text-[#171717]">
+                    {authTab === 'recover' ? 'New Password (min. 6 characters)' : 'Password'}
+                  </label>
+                  {authTab === 'signin' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthTab('recover');
+                        setAuthError('');
+                        setAuthSuccess('');
+                      }}
+                      className="text-[11px] font-medium text-[#064E3B] hover:text-[#171717] underline underline-offset-2 cursor-pointer"
+                    >
+                      Forgot password?
+                    </button>
+                  )}
+                </div>
                 <input
                   id="cust-password"
                   type="password"
@@ -242,18 +294,29 @@ export function CustomerPortal({
                 type="submit"
                 className="w-full min-h-[48px] px-6 bg-[#064E3B] border border-[#064E3B] text-[#FFFFFF] text-xs font-medium tracking-[0.1em] cursor-pointer hover:bg-[#171717] hover:border-[#171717] transition-colors"
               >
-                {authTab === 'signin' ? 'SIGN IN' : 'CREATE ACCOUNT'}
+                {authTab === 'signin' && 'SIGN IN'}
+                {authTab === 'signup' && 'CREATE ACCOUNT'}
+                {authTab === 'recover' && 'UPDATE PASSWORD'}
               </button>
 
-              {authTab === 'signin' && (
-                <div className="pt-4 border-t border-[#171717] text-xs text-[#171717]">
-                  <p className="font-medium text-[#064E3B]">Sample Client Account</p>
-                  <p className="mt-1 tabular-nums">
-                    Email: <span className="font-medium">ananya.mehta@example.in</span> · Password:{' '}
-                    <span className="font-medium">password123</span>
-                  </p>
-                </div>
-              )}
+              <div className="pt-4 border-t border-[#171717] flex flex-col gap-2 text-xs text-[#171717]">
+                {authTab === 'signin' && (
+                  <div>
+                    <p className="font-medium text-[#064E3B]">Sample Client Account</p>
+                    <p className="mt-1 tabular-nums">
+                      Email: <span className="font-medium">ananya.mehta@example.in</span> · Password:{' '}
+                      <span className="font-medium">password123</span>
+                    </p>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={onNavigateTrackOrder}
+                  className="pt-2 text-left font-medium text-[#064E3B] hover:text-[#171717] underline underline-offset-4 cursor-pointer"
+                >
+                  Checking out as a guest? Track an order by Order ID →
+                </button>
+              </div>
             </form>
           </div>
         ) : (

@@ -2,6 +2,8 @@ import { useState } from 'react';
 import {
   GLORYA_SOCIAL_HANDLE,
   GLORYA_SOCIAL_LINKS,
+  INSTAGRAM_URL,
+  InstagramIcon,
   SocialPlatformIcon,
 } from './SocialIcons';
 import aboutAtelierImg from '../assets/images/about_glorya_atelier_1796464711594.jpg';
@@ -43,7 +45,7 @@ export function AboutSection() {
             <p className="font-sans text-[11px] font-semibold tracking-[0.16em] text-[#064E3B] uppercase">
               ABOUT US — THE ART OF SLOW LIGHT
             </p>
-            <h2 className="mt-1.5 font-serif font-light text-3xl sm:text-4xl tracking-tight leading-[1.1] text-[#171717]">
+            <h2 className="mt-1.5 font-serif font-semibold text-3xl sm:text-4xl tracking-tight leading-[1.1] text-[#171717]">
               The GLORYA Maison
             </h2>
           </div>
@@ -89,7 +91,7 @@ export function AboutSection() {
 
               <h3
                 id="about-glorya-heading"
-                className="mt-3 font-serif font-light italic text-4xl sm:text-5xl lg:text-[54px] tracking-tight leading-[1.08] text-[#171717]"
+                className="mt-3 font-serif font-semibold italic text-4xl sm:text-5xl lg:text-[52px] tracking-tight leading-[1.08] text-[#171717]"
               >
                 Little Details, Beautiful Moments.
               </h3>
@@ -127,17 +129,29 @@ export function AboutSection() {
             </div>
 
             {/* Subtle Atelier Contact & Social Links Block */}
-            <div className="px-6 sm:px-10 lg:px-12 py-5 bg-[#FFFFFF] border-t border-[#171717] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div>
-                <p className="font-sans text-[10px] font-semibold tracking-[0.16em] text-[#064E3B] uppercase">
-                  FOLLOW THE ATELIER
-                </p>
-                <p className="mt-0.5 font-serif text-xl tracking-wide text-[#171717]">
-                  {GLORYA_SOCIAL_HANDLE}
-                </p>
+            <div className="px-6 sm:px-10 lg:px-12 py-6 bg-[#FFFFFF] border-t border-[#171717] space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <p className="font-sans text-[10px] font-semibold tracking-[0.16em] text-[#064E3B] uppercase">
+                    FOLLOW THE ATELIER
+                  </p>
+                  <p className="mt-0.5 font-serif text-xl tracking-wide text-[#171717]">
+                    {GLORYA_SOCIAL_HANDLE}
+                  </p>
+                </div>
+
+                <a
+                  href={INSTAGRAM_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[44px] px-4 inline-flex items-center justify-center gap-2 bg-[#FFFFFF] border border-[#171717] text-[#171717] font-sans text-xs font-medium tracking-[0.06em] whitespace-nowrap hover:bg-[#064E3B] hover:border-[#064E3B] hover:text-[#FFFFFF] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#064E3B]"
+                >
+                  <InstagramIcon className="w-4 h-4 shrink-0" />
+                  <span>Follow {GLORYA_SOCIAL_HANDLE} on Instagram</span>
+                </a>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="pt-4 border-t border-[#171717] flex flex-wrap items-center gap-2">
                 {GLORYA_SOCIAL_LINKS.map((social) => (
                   <a
                     key={social.id}
@@ -145,7 +159,7 @@ export function AboutSection() {
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={`${social.label} — ${social.handle}`}
-                    className="min-h-[40px] px-3.5 inline-flex items-center gap-2 bg-[#FFFFFF] border border-[#171717] text-[#171717] text-xs font-medium tracking-[0.06em] whitespace-nowrap hover:bg-[#064E3B] hover:border-[#064E3B] hover:text-[#FFFFFF] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#064E3B]"
+                    className="min-h-[38px] px-3.5 inline-flex items-center gap-2 bg-[#FFFFFF] border border-[#171717] text-[#171717] text-xs font-medium tracking-[0.06em] whitespace-nowrap hover:bg-[#064E3B] hover:border-[#064E3B] hover:text-[#FFFFFF] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#064E3B]"
                   >
                     <SocialPlatformIcon platform={social.id} className="w-3.5 h-3.5 shrink-0" />
                     <span>{social.label}</span>

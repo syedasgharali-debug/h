@@ -2,12 +2,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Check, Minus, Plus } from 'lucide-react';
 import { Candle, CANDLES, formatINR } from '../data/candles';
 import { FREE_SHIPPING_THRESHOLD_INR } from '../data/orders';
+import { ManagedCandle } from '../data/storeState';
 import { CandleArtwork, CandleBlueprintView } from './CandleArtwork';
 import { CareTabs } from './CareTabs';
 import { ProductCard } from './ProductCard';
 
 interface ProductDetailPageProps {
-  candle: Candle;
+  candle: ManagedCandle | Candle;
+  allCandles?: ManagedCandle[];
   onBack: () => void;
   onSelectCandle: (candle: Candle) => void;
   onAddToCart: (candle: Candle, quantity: number, selectedFragrance?: string) => void;
@@ -20,10 +22,51 @@ type GalleryFrame =
 
 export function ProductDetailPage({
   candle,
+  allCandles,
   onBack,
   onSelectCandle,
   onAddToCart,
 }: ProductDetailPageProps) {
+  const available = 'available' in candle ? candle.available : true;
+  const originalPrice = 'originalPrice' in candle ? candle.originalPrice : undefined;
+  const hasSale = typeof originalPrice === 'number' && originalPrice > candle.price;
+
+  // Dynamic Schema.org Product JSON-LD for SEO rich snippets
+  useEffect(() => {
+    const scriptId = 'glorya-product-jsonld';
+    let scriptEl = document.getElementById(scriptId) as HTMLScriptElement | null;
+    if (!scriptEl) {
+      scriptEl = document.createElement('script');
+      scriptEl.id = scriptId;
+      scriptEl.type = 'application/ld+json';
+      document.head.appendChild(scriptEl);
+    }
+    const jsonLd = {
+      '@context': 'https://schema.org',
+      '@type': 'Product',
+      name: candle.name,
+      brand: {
+        '@type': 'Brand',
+        name: candle.brand ?? 'GLORYA',
+      },
+      category: candle.collection,
+      description: candle.shortSummary ?? candle.description[0],
+      sku: candle.id,
+      offers: {
+        '@type': 'Offer',
+        priceCurrency: 'INR',
+        price: String(candle.price),
+        availability: available
+          ? 'https://schema.org/InStock'
+          : 'https://schema.org/OutOfStock',
+        url: window.location.href,
+      },
+    };
+    scriptEl.textContent = JSON.stringify(jsonLd);
+    return () => {
+      document.getElementById(scriptId)?.remove();
+    };
+  }, [candle, available]);
   const [quantity, setQuantity] = useState(1);
   const [addedFeedback, setAddedFeedback] = useState(false);
   const [activeFrameIndex, setActiveFrameIndex] = useState(0);
@@ -74,14 +117,15 @@ export function ProductDetailPage({
   }, [candle]);
 
   const relatedCandles = useMemo(() => {
-    const sameCollection = CANDLES.filter(
+    const source = allCandles && allCandles.length > 0 ? allCandles : CANDLES;
+    const sameCollection = source.filter(
       (item) => item.collection === candle.collection && item.id !== candle.id
     );
-    const otherCollections = CANDLES.filter(
+    const otherCollections = source.filter(
       (item) => item.collection !== candle.collection && item.id !== candle.id
     );
     return [...sameCollection, ...otherCollections].slice(0, 3);
-  }, [candle]);
+  }, [candle, allCandles]);
 
   const handleAdd = () => {
     onAddToCart(candle, quantity, selectedFragrance);
@@ -166,7 +210,7 @@ export function ProductDetailPage({
                 )}
               </div>
 
-              <h1 className="mt-3 font-serif font-light text-3xl sm:text-4xl lg:text-5xl tracking-tight leading-[1.08] text-[#171717]">
+              <h1 className="mt-3 font-serif font-semibold text-3xl sm:text-4xl lg:text-5xl tracking-tight leading-[1.08] text-[#171717]">
                 {candle.name}
               </h1>
 
@@ -280,16 +324,24 @@ export function ProductDetailPage({
                 <button
                   type="button"
                   onClick={handleAdd}
-                  className="w-full sm:flex-1 min-h-[48px] px-6 bg-[#064E3B] border border-[#064E3B] text-[#FFFFFF] text-xs font-medium tracking-[0.1em] flex items-center justify-center gap-2 cursor-pointer hover:bg-[#171717] hover:border-[#171717] transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#064E3B]"
+                  disabled={!available}
+                  className={`w-full sm:flex-1 min-h-[48px] px-6 border text-xs font-semibold tracking-[0.1em] flex items-center justify-center gap-2 transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#064E3B] ${
+                    !available
+                      ? 'bg-[#D8C3A5] border-[#171717] text-[#171717] cursor-not-allowed'
+                      : 'bg-[#064E3B] border-[#064E3B] text-[#FFFFFF] cursor-pointer hover:bg-[#171717] hover:border-[#171717]'
+                  }`}
                 >
-                  {addedFeedback ? (
+                  {!available ? (
+                    <span>CURRENTLY OUT OF STOCK</span>
+                  ) : addedFeedback ? (
                     <>
-                      <Check className="w-4 h-4" strokeWidth={1.25} aria-hidden="true" />
+                      <Check className="w-4 h-4" strokeWidth={1.6} aria-hidden="true" />
                       <span>ADDED TO BAG</span>
                     </>
                   ) : (
                     <span className="tabular-nums">
                       ADD TO BAG — {formatINR(candle.price * quantity)}
+                      {hasSale && originalPrice ? ` (MRP ${formatINR(originalPrice * quantity)})` : ''}
                     </span>
                   )}
                 </button>
@@ -311,7 +363,7 @@ export function ProductDetailPage({
             <p className="text-[11px] font-semibold tracking-[0.12em] text-[#064E3B]">
               ABOUT THIS CREATION
             </p>
-            <h2 className="mt-2 font-serif font-light text-2xl sm:text-3xl text-[#171717]">
+            <h2 className="mt-2 font-serif font-semibold text-2xl sm:text-3xl text-[#171717]">
               Description
             </h2>
             <div className="mt-4 space-y-3 text-sm leading-[1.85] text-[#171717]">
@@ -325,7 +377,7 @@ export function ProductDetailPage({
             <p className="text-[11px] font-semibold tracking-[0.12em] text-[#064E3B]">
               KEY ATTRIBUTES
             </p>
-            <h2 className="mt-2 font-serif font-light text-2xl sm:text-3xl text-[#171717]">
+            <h2 className="mt-2 font-serif font-semibold text-2xl sm:text-3xl text-[#171717]">
               Product Highlights
             </h2>
             <ul className="mt-4 divide-y divide-[#171717] border-y border-[#171717]">
@@ -348,7 +400,7 @@ export function ProductDetailPage({
               <p className="text-[11px] font-semibold tracking-[0.12em] text-[#064E3B]">
                 TECHNICAL DOSSIER
               </p>
-              <h2 className="mt-1.5 font-serif font-light text-2xl sm:text-3xl text-[#171717]">
+              <h2 className="mt-1.5 font-serif font-semibold text-2xl sm:text-3xl text-[#171717]">
                 Product Specifications
               </h2>
             </div>
@@ -399,7 +451,7 @@ export function ProductDetailPage({
           <p className="text-[11px] font-semibold tracking-[0.12em] text-[#064E3B]">
             RITUAL & SAFETY
           </p>
-          <h2 className="mt-1.5 font-serif font-light text-2xl sm:text-3xl text-[#171717]">
+          <h2 className="mt-1.5 font-serif font-semibold text-2xl sm:text-3xl text-[#171717]">
             Care Instructions
           </h2>
 
@@ -440,6 +492,45 @@ export function ProductDetailPage({
             </div>
           )}
         </div>
+
+        {/* Full-Width Shipping, Delivery & Returns Information */}
+        <div className="bg-[#FFFFFF] border border-[#171717] p-6 sm:p-8 lg:p-10">
+          <p className="text-[11px] font-semibold tracking-[0.12em] text-[#064E3B] uppercase">
+            CLIENT ASSURANCE
+          </p>
+          <h2 className="mt-1.5 font-serif font-semibold text-2xl sm:text-3xl tracking-tight text-[#171717]">
+            Shipping, Delivery & Returns
+          </h2>
+
+          <div className="mt-5 grid grid-cols-1 md:grid-cols-3 border-t border-l border-[#171717]">
+            <div className="p-5 border-r border-b border-[#171717] bg-[#D8C3A5]">
+              <p className="text-[11px] font-semibold tracking-[0.1em] text-[#064E3B] uppercase">
+                01 · PAN-INDIA DISPATCH
+              </p>
+              <p className="mt-2 text-sm leading-relaxed text-[#171717]">
+                Complimentary insured Pan-India courier on orders above{' '}
+                <strong className="tabular-nums">{formatINR(FREE_SHIPPING_THRESHOLD_INR)}</strong>.
+                Standard delivery fee of ₹199 applies on orders below the threshold.
+              </p>
+            </div>
+            <div className="p-5 border-r border-b border-[#171717] bg-[#FFFFFF]">
+              <p className="text-[11px] font-semibold tracking-[0.1em] text-[#064E3B] uppercase">
+                02 · PAYMENT & GST INVOICE
+              </p>
+              <p className="mt-2 text-sm leading-relaxed text-[#171717]">
+                Pay securely via PhonePe UPI, QR, Card, or Cash on Delivery (COD). Every order includes a downloadable 18% GST Tax Invoice (CGST 9% + SGST 9%).
+              </p>
+            </div>
+            <div className="p-5 border-r border-b border-[#171717] bg-[#D8C3A5]">
+              <p className="text-[11px] font-semibold tracking-[0.1em] text-[#064E3B] uppercase">
+                03 · TRANSIT PROTECTION
+              </p>
+              <p className="mt-2 text-sm leading-relaxed text-[#171717]">
+                Each handcrafted piece is cushioned for safe transit. In the rare event of transit damage, share an unboxing photo via WhatsApp within 48 hours for a prompt replacement.
+              </p>
+            </div>
+          </div>
+        </div>
       </section>
 
       {/* SECTION 3: RELATED CREATIONS */}
@@ -449,7 +540,7 @@ export function ProductDetailPage({
             <p className="text-xs font-semibold tracking-[0.12em] text-[#064E3B]">
               COMPLEMENTARY EDITIONS
             </p>
-            <h2 className="mt-1.5 font-serif font-light text-3xl sm:text-4xl text-[#171717]">
+            <h2 className="mt-1.5 font-serif font-semibold text-3xl sm:text-4xl text-[#171717]">
               Related Creations
             </h2>
           </div>
