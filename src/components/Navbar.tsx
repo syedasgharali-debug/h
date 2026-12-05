@@ -188,7 +188,7 @@ export function Navbar({
 
       {/* Main Sticky Header */}
       <header className="no-print sticky top-0 z-40 bg-[#FFFFFF] border-b border-[#171717]">
-        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-10 h-16 flex items-center justify-between gap-3">
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-10 h-[76px] lg:h-[88px] flex items-center justify-between gap-2 sm:gap-3">
           {/* Left Zone: Mobile Hamburger (< lg) / Logo on lg+ */}
           <div className="flex items-center gap-2 lg:gap-8 min-w-0">
             <button
@@ -213,7 +213,7 @@ export function Navbar({
                 src="/assets/aistudio/GLORYA_Candle_Elegant_Logo_79792ceb.png"
                 alt="GLORYA Candle"
                 referrerPolicy="no-referrer"
-                className="h-11 w-auto object-contain select-none"
+                className="h-14 xl:h-[62px] w-auto object-contain select-none"
               />
             </button>
 
@@ -376,7 +376,7 @@ export function Navbar({
               src="/assets/aistudio/GLORYA_Candle_Elegant_Logo_79792ceb.png"
               alt="GLORYA Candle"
               referrerPolicy="no-referrer"
-              className="h-10 sm:h-11 w-auto object-contain select-none"
+              className="h-[52px] sm:h-14 w-auto max-w-[175px] sm:max-w-[220px] object-contain select-none"
             />
           </button>
 
@@ -574,7 +574,7 @@ export function Navbar({
         >
           <div className="w-full max-w-[360px] h-full bg-[#FFFFFF] border-r border-[#171717] flex flex-col overflow-hidden">
             {/* Drawer Header */}
-            <div className="px-5 h-16 border-b border-[#D8C3A5] flex items-center justify-between shrink-0 bg-[#FFFFFF]">
+            <div className="px-5 h-[76px] border-b border-[#D8C3A5] flex items-center justify-between shrink-0 bg-[#FFFFFF]">
               <button
                 type="button"
                 onClick={() => runNav(onNavigateHome)}
@@ -585,7 +585,7 @@ export function Navbar({
                   src="/assets/aistudio/GLORYA_Candle_Elegant_Logo_79792ceb.png"
                   alt="GLORYA Candle"
                   referrerPolicy="no-referrer"
-                  className="h-10 w-auto object-contain select-none"
+                  className="h-[52px] w-auto object-contain select-none"
                 />
               </button>
               <button
