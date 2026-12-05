@@ -25,6 +25,7 @@ import { PhonePeModal } from './PhonePeModal';
 export interface CartItem {
   candle: Candle;
   quantity: number;
+  selectedFragrance?: string;
 }
 
 interface CartDrawerProps {
@@ -32,8 +33,8 @@ interface CartDrawerProps {
   items: CartItem[];
   activeCustomer: CustomerAccount | null;
   onClose: () => void;
-  onUpdateQuantity: (candleId: string, delta: number) => void;
-  onRemoveItem: (candleId: string) => void;
+  onUpdateQuantity: (candleId: string, delta: number, selectedFragrance?: string) => void;
+  onRemoveItem: (candleId: string, selectedFragrance?: string) => void;
   onOrderCreated: (order: Order) => void;
   onSelectCandle: (candle: Candle) => void;
   onViewInvoice: (order: Order) => void;
@@ -148,7 +149,9 @@ export function CartDrawer({
       },
       items: items.map((item) => ({
         candleId: item.candle.id,
-        name: item.candle.name,
+        name: item.selectedFragrance
+          ? `${item.candle.name} (${item.selectedFragrance})`
+          : item.candle.name,
         collection: item.candle.collection,
         unitPrice: item.candle.price,
         quantity: item.quantity,
@@ -275,8 +278,11 @@ export function CartDrawer({
                   </div>
                 ) : (
                   <ul className="divide-y divide-[#171717]">
-                    {items.map(({ candle, quantity }) => (
-                      <li key={candle.id} className="py-5 first:pt-0 flex gap-4">
+                    {items.map(({ candle, quantity, selectedFragrance }) => (
+                      <li
+                        key={`${candle.id}::${selectedFragrance ?? ''}`}
+                        className="py-5 first:pt-0 flex gap-4"
+                      >
                         <button
                           type="button"
                           onClick={() => {
@@ -310,13 +316,19 @@ export function CartDrawer({
 
                               <button
                                 type="button"
-                                onClick={() => onRemoveItem(candle.id)}
+                                onClick={() => onRemoveItem(candle.id, selectedFragrance)}
                                 aria-label={`Remove ${candle.name}`}
                                 className="min-h-[44px] min-w-[44px] -mt-2 -mr-2 flex items-center justify-center text-[#171717] hover:text-[#064E3B] cursor-pointer"
                               >
                                 <Trash2 className="w-4 h-4" strokeWidth={1.25} />
                               </button>
                             </div>
+
+                            {selectedFragrance && (
+                              <p className="mt-0.5 text-[11px] font-semibold text-[#064E3B]">
+                                Fragrance: {selectedFragrance}
+                              </p>
+                            )}
 
                             <p className="mt-0.5 text-xs text-[#171717] tabular-nums">
                               {candle.specs.netWeight} · {candle.specs.burnTime}
@@ -327,7 +339,7 @@ export function CartDrawer({
                             <div className="inline-flex items-center border border-[#171717]">
                               <button
                                 type="button"
-                                onClick={() => onUpdateQuantity(candle.id, -1)}
+                                onClick={() => onUpdateQuantity(candle.id, -1, selectedFragrance)}
                                 aria-label={`Decrease quantity of ${candle.name}`}
                                 className="min-w-[44px] min-h-[44px] flex items-center justify-center text-[#171717] hover:bg-[#D8C3A5] cursor-pointer"
                               >
@@ -338,7 +350,7 @@ export function CartDrawer({
                               </span>
                               <button
                                 type="button"
-                                onClick={() => onUpdateQuantity(candle.id, 1)}
+                                onClick={() => onUpdateQuantity(candle.id, 1, selectedFragrance)}
                                 aria-label={`Increase quantity of ${candle.name}`}
                                 className="min-w-[44px] min-h-[44px] flex items-center justify-center text-[#171717] hover:bg-[#D8C3A5] cursor-pointer"
                               >

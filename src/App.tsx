@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ArrowRight, MessageCircle, Search, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Search, X } from 'lucide-react';
 import {
   CANDLE_COLLECTIONS,
   Candle,
@@ -26,15 +26,14 @@ import { ActiveNavSection, Navbar } from './components/Navbar';
 import { ProductCard } from './components/ProductCard';
 import { ProductDetailPage } from './components/ProductDetailPage';
 import { CartDrawer, CartItem } from './components/CartDrawer';
+import { AboutSection } from './components/AboutSection';
 import { Footer } from './components/Footer';
 import { CustomerPortal } from './components/CustomerPortal';
 import { AdminDashboard } from './components/AdminDashboard';
 import { InvoiceModal } from './components/InvoiceModal';
+import { WHATSAPP_CONCIERGE_URL, WhatsAppIcon } from './components/SocialIcons';
 
 const CART_STORAGE_KEY = 'glorya_india_bag_v1';
-
-const WHATSAPP_URL =
-  'https://wa.me/919876543210?text=Hello%20GLORYA%2C%20I%20need%20help%20with%20an%20order';
 
 type RouteState =
   | { view: 'admin' }
@@ -66,13 +65,21 @@ function loadSavedCart(): CartItem[] {
   try {
     const raw = window.localStorage.getItem(CART_STORAGE_KEY);
     if (!raw) return [];
-    const parsed = JSON.parse(raw) as { candleId: string; quantity: number }[];
+    const parsed = JSON.parse(raw) as {
+      candleId: string;
+      quantity: number;
+      selectedFragrance?: string;
+    }[];
     if (!Array.isArray(parsed)) return [];
     const hydrated: CartItem[] = [];
     for (const row of parsed) {
       const candle = CANDLES.find((item) => item.id === row.candleId);
       if (candle && row.quantity > 0) {
-        hydrated.push({ candle, quantity: row.quantity });
+        hydrated.push({
+          candle,
+          quantity: row.quantity,
+          selectedFragrance: row.selectedFragrance,
+        });
       }
     }
     return hydrated;
@@ -129,6 +136,7 @@ export default function App() {
       const payload = cartItems.map((item) => ({
         candleId: item.candle.id,
         quantity: item.quantity,
+        selectedFragrance: item.selectedFragrance,
       }));
       window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(payload));
     } catch {
@@ -165,6 +173,9 @@ export default function App() {
       return (
         candle.name.toLowerCase().includes(normalizedQuery) ||
         candle.collection.toLowerCase().includes(normalizedQuery) ||
+        (candle.fragrance?.toLowerCase().includes(normalizedQuery) ?? false) ||
+        (candle.shortSummary?.toLowerCase().includes(normalizedQuery) ?? false) ||
+        (candle.specRows?.some((row) => row.value.toLowerCase().includes(normalizedQuery)) ?? false) ||
         candle.scentSummary.toLowerCase().includes(normalizedQuery) ||
         candle.scentPyramid.top.toLowerCase().includes(normalizedQuery) ||
         candle.scentPyramid.heart.toLowerCase().includes(normalizedQuery) ||
@@ -174,25 +185,36 @@ export default function App() {
   }, [activeCollection, searchQuery]);
 
   // Cart handlers
-  const handleAddToCart = (candle: Candle, quantity = 1) => {
+  const handleAddToCart = (candle: Candle, quantity = 1, selectedFragrance?: string) => {
+    const resolvedFragrance = selectedFragrance ?? candle.fragranceVariants?.[0];
     setCartItems((prev) => {
-      const existing = prev.find((item) => item.candle.id === candle.id);
+      const existing = prev.find(
+        (item) =>
+          item.candle.id === candle.id &&
+          (item.selectedFragrance ?? '') === (resolvedFragrance ?? '')
+      );
       if (existing) {
         return prev.map((item) =>
-          item.candle.id === candle.id
+          item.candle.id === candle.id &&
+          (item.selectedFragrance ?? '') === (resolvedFragrance ?? '')
             ? { ...item, quantity: item.quantity + quantity }
             : item
         );
       }
-      return [...prev, { candle, quantity }];
+      return [...prev, { candle, quantity, selectedFragrance: resolvedFragrance }];
     });
   };
 
-  const handleUpdateQuantity = (candleId: string, delta: number) => {
+  const handleUpdateQuantity = (
+    candleId: string,
+    delta: number,
+    selectedFragrance?: string
+  ) => {
     setCartItems((prev) =>
       prev
         .map((item) =>
-          item.candle.id === candleId
+          item.candle.id === candleId &&
+          (item.selectedFragrance ?? '') === (selectedFragrance ?? '')
             ? { ...item, quantity: item.quantity + delta }
             : item
         )
@@ -200,8 +222,16 @@ export default function App() {
     );
   };
 
-  const handleRemoveItem = (candleId: string) => {
-    setCartItems((prev) => prev.filter((item) => item.candle.id !== candleId));
+  const handleRemoveItem = (candleId: string, selectedFragrance?: string) => {
+    setCartItems((prev) =>
+      prev.filter(
+        (item) =>
+          !(
+            item.candle.id === candleId &&
+            (item.selectedFragrance ?? '') === (selectedFragrance ?? '')
+          )
+      )
+    );
   };
 
   // Shared Order Creation & Admin Synchronization
@@ -333,7 +363,7 @@ export default function App() {
 
   const openCandleDetail = (candle: Candle) => {
     setRoute({ view: 'candle', candle });
-    setActiveNav(candle.isFlagship ? 'winter' : 'shop');
+    setActiveNav(candle.collection === 'Winter' ? 'winter' : 'shop');
     window.location.hash = `/candle/${candle.slug}`;
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -364,6 +394,15 @@ export default function App() {
       window.location.hash = '';
     }
     scrollToSection('catalogue');
+  };
+
+  const handleNavigateAbout = () => {
+    setRoute({ view: 'store' });
+    setActiveNav('about');
+    if (window.location.hash) {
+      window.location.hash = '';
+    }
+    scrollToSection('about-glorya');
   };
 
   const handleNavigateCraft = () => {
@@ -419,7 +458,8 @@ export default function App() {
         onNavigateHome={handleNavigateHome}
         onNavigateShopAll={() => handleNavigateCatalogue('All')}
         onNavigateCollection={(col) => handleNavigateCatalogue(col)}
-        onNavigateWinter={() => handleNavigateCatalogue('Winter')}
+        onNavigateWinter={() => handleNavigateCatalogue('Festive Collection')}
+        onNavigateAbout={handleNavigateAbout}
         onNavigateCraft={handleNavigateCraft}
         onNavigateAccount={handleNavigateAccount}
         onOpenCart={() => setCartOpen(true)}
@@ -534,8 +574,8 @@ export default function App() {
             candle={route.candle}
             onBack={() => handleNavigateCatalogue()}
             onSelectCandle={openCandleDetail}
-            onAddToCart={(candle, qty) => {
-              handleAddToCart(candle, qty);
+            onAddToCart={(candle, qty, selectedFragrance) => {
+              handleAddToCart(candle, qty, selectedFragrance);
               setCartOpen(true);
             }}
           />
@@ -552,11 +592,11 @@ export default function App() {
                         HANDCRAFTED IN INDIA · SMALL-BATCH ATELIER
                       </p>
 
-                      <h1 className="mt-3 font-serif font-light text-3xl md:text-5xl lg:text-[54px] leading-[1.06] text-[#171717]">
+                      <h1 className="mt-3 font-serif font-light text-4xl md:text-5xl lg:text-[56px] tracking-tight leading-[1.06] text-[#171717]">
                         Light, Sculpted in Botanical Wax & Quiet Rituals
                       </h1>
 
-                      <p className="mt-4 text-sm leading-[1.75] text-[#171717] max-w-[50ch]">
+                      <p className="mt-4 font-sans font-light text-sm sm:text-[15px] leading-[1.8] text-[#171717] max-w-[50ch]">
                         GLORYA composes architectural glass and ceramic vessels poured with 100% pure soy and coconut wax. Explore twenty signature scents crafted for modern Indian homes.
                       </p>
 
@@ -575,7 +615,7 @@ export default function App() {
                           onClick={() => openCandleDetail(FLAGSHIP_CANDLE)}
                           className="min-h-[46px] inline-flex items-center justify-center gap-2 px-5 bg-[#FFFFFF] border border-[#171717] text-[#171717] text-xs font-medium tracking-[0.1em] whitespace-nowrap cursor-pointer hover:bg-[#171717] hover:text-[#FFFFFF] transition-colors"
                         >
-                          <span>WINTER WONDERLAND</span>
+                          <span>MINI BUBBLE SET OF 4</span>
                         </button>
                       </div>
                     </div>
@@ -611,21 +651,21 @@ export default function App() {
 
                   {/* Right: Compact Multi-Vessel Architectural Editorial Composition */}
                   <div className="lg:col-span-6 grid grid-cols-2 bg-[#D8C3A5]">
-                    {/* Top Left: Emerald Matte Glass */}
+                    {/* Top Left: Product #1 Mini Bubble Candle Set of 4 */}
                     <button
                       type="button"
                       onClick={() => openCandleDetail(CANDLES[0])}
                       className="group relative aspect-[4/3] border-r border-b border-[#171717] overflow-hidden bg-[#D8C3A5] text-left cursor-pointer"
-                      aria-label="Inspect Winter Wonderland Candle"
+                      aria-label={`Inspect ${CANDLES[0].name}`}
                     >
                       <img
-                        src={STUDIO_IMAGERY.winterEmeraldGlass}
-                        alt="Matte emerald glass GLORYA Winter Wonderland Candle"
+                        src={CANDLES[0].image ?? STUDIO_IMAGERY.winterEmeraldGlass}
+                        alt={`${CANDLES[0].name} — GLORYA ${CANDLES[0].collection}`}
                         referrerPolicy="no-referrer"
                         className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                       />
                       <span className="absolute bottom-0 inset-x-0 px-3 py-1.5 bg-[#FFFFFF] border-t border-[#171717] flex items-center justify-between text-[11px] text-[#171717]">
-                        <span className="truncate pr-2">Winter Wonderland</span>
+                        <span className="truncate pr-2">{CANDLES[0].name}</span>
                         <span className="font-semibold text-[#064E3B] tabular-nums shrink-0">
                           {formatINR(CANDLES[0].price)}
                         </span>
@@ -653,21 +693,21 @@ export default function App() {
                       </span>
                     </button>
 
-                    {/* Bottom Left: Snow Village Sculpted White */}
+                    {/* Bottom Left: Product #2 Ladoo Luxe Candle Set */}
                     <button
                       type="button"
                       onClick={() => openCandleDetail(CANDLES[1])}
                       className="group relative aspect-[4/3] border-r border-[#171717] overflow-hidden bg-[#D8C3A5] text-left cursor-pointer"
-                      aria-label="Inspect Snow Village Ceramic Candle"
+                      aria-label={`Inspect ${CANDLES[1].name}`}
                     >
                       <img
-                        src={STUDIO_IMAGERY.winterSculpted}
-                        alt="Hand-sculpted snow white ceramic GLORYA Winter candle"
+                        src={CANDLES[1].image ?? STUDIO_IMAGERY.winterSculpted}
+                        alt={`${CANDLES[1].name} — GLORYA ${CANDLES[1].collection}`}
                         referrerPolicy="no-referrer"
                         className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                       />
                       <span className="absolute bottom-0 inset-x-0 px-3 py-1.5 bg-[#FFFFFF] border-t border-[#171717] flex items-center justify-between text-[11px] text-[#171717]">
-                        <span className="truncate pr-2">Snow Village</span>
+                        <span className="truncate pr-2">{CANDLES[1].name}</span>
                         <span className="font-semibold text-[#064E3B] tabular-nums shrink-0">
                           {formatINR(CANDLES[1].price)}
                         </span>
@@ -707,7 +747,7 @@ export default function App() {
                     <p className="text-[11px] font-semibold tracking-[0.12em] text-[#064E3B]">
                       THE COMPLETE COLLECTION
                     </p>
-                    <h2 className="mt-1.5 font-serif font-light text-3xl md:text-4xl text-[#171717]">
+                    <h2 className="mt-1.5 font-serif font-light text-3xl md:text-4xl tracking-tight leading-[1.1] text-[#171717]">
                       Twenty Handcrafted Candles
                     </h2>
                   </div>
@@ -725,11 +765,12 @@ export default function App() {
                     className="flex flex-nowrap sm:flex-wrap items-center gap-2 overflow-x-auto no-scrollbar pb-1 sm:pb-0 -mx-4 px-4 sm:mx-0 sm:px-0"
                   >
                     {(['All', ...CANDLE_COLLECTIONS] as const).map((collection) => {
-                      const isSelected = activeCollection === collection;
                       const count =
                         collection === 'All'
                           ? CANDLES.length
                           : CANDLES.filter((item) => item.collection === collection).length;
+                      if (collection !== 'All' && count === 0) return null;
+                      const isSelected = activeCollection === collection;
                       return (
                         <button
                           key={collection}
@@ -812,6 +853,9 @@ export default function App() {
                 )}
               </div>
             </section>
+
+            {/* SECTION 3: EDITORIAL ABOUT US SECTION */}
+            <AboutSection />
           </>
         )}
       </main>
@@ -819,22 +863,23 @@ export default function App() {
       <Footer
         onSelectCollection={handleNavigateCatalogue}
         onNavigateFlagship={() => openCandleDetail(FLAGSHIP_CANDLE)}
+        onNavigateAbout={handleNavigateAbout}
         onNavigateCraft={handleNavigateCraft}
         onNavigateAccount={handleNavigateAccount}
       />
 
-      {/* Floating WhatsApp Chat Button (Hidden inside #admin) */}
+      {/* Floating WhatsApp Concierge Button (Persistent on all storefront views, hidden inside #admin) */}
       <a
-        href={WHATSAPP_URL}
+        href={WHATSAPP_CONCIERGE_URL}
         target="_blank"
         rel="noopener noreferrer"
-        aria-label="Chat with GLORYA on WhatsApp"
-        className={`no-print fixed right-5 z-40 min-h-[46px] px-4 inline-flex items-center gap-2 bg-[#064E3B] text-[#FFFFFF] border border-[#171717] text-xs font-medium tracking-[0.08em] hover:bg-[#171717] transition-colors ${
+        aria-label="Enquire with GLORYA on WhatsApp"
+        className={`no-print fixed right-5 z-40 min-h-[48px] min-w-[48px] px-3 sm:px-4 inline-flex items-center justify-center gap-2 bg-[#064E3B] text-[#FFFFFF] border border-[#171717] font-sans text-xs font-medium tracking-[0.06em] whitespace-nowrap hover:bg-[#171717] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#171717] ${
           route.view === 'candle' ? 'bottom-20 md:bottom-5' : 'bottom-5'
         }`}
       >
-        <MessageCircle className="w-4 h-4 shrink-0" strokeWidth={1.25} aria-hidden="true" />
-        <span className="hidden sm:inline">WHATSAPP</span>
+        <WhatsAppIcon className="w-5 h-5 shrink-0" />
+        <span className="hidden sm:inline">WhatsApp</span>
       </a>
 
       <CartDrawer

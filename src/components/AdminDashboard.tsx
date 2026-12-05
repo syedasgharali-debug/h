@@ -92,9 +92,12 @@ export function AdminDashboard({
     return (
       <div className="min-h-screen bg-[#D8C3A5] text-[#171717] flex flex-col justify-between p-4 sm:p-8">
         <header className="max-w-[1440px] w-full mx-auto flex items-center justify-between py-2">
-          <span className="font-serif font-normal text-2xl tracking-[0.28em] text-[#171717]">
-            GLORYA
-          </span>
+          <img
+            src="/assets/aistudio/GLORYA_Candle_Elegant_Logo_79792ceb.png"
+            alt="GLORYA Candle"
+            referrerPolicy="no-referrer"
+            className="h-11 sm:h-12 w-auto object-contain select-none"
+          />
           <button
             type="button"
             onClick={onReturnToStorefront}
@@ -185,9 +188,12 @@ export function AdminDashboard({
       <header className="sticky top-0 z-30 bg-[#171717] text-[#FFFFFF] border-b border-[#171717]">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-4 min-w-0">
-            <span className="font-serif font-light text-2xl tracking-[0.26em] text-[#FFFFFF] shrink-0">
-              GLORYA
-            </span>
+            <img
+              src="/assets/aistudio/GLORYA_Candle_Elegant_Logo_79792ceb.png"
+              alt="GLORYA Candle"
+              referrerPolicy="no-referrer"
+              className="h-10 sm:h-11 w-auto object-contain brightness-0 invert shrink-0 select-none"
+            />
             <span className="hidden sm:inline text-xs tracking-[0.12em] text-[#D8C3A5] border-l border-[#D8C3A5] pl-4 truncate">
               ADMINISTRATION · ORDERS & GST INVOICING
             </span>

@@ -42,14 +42,20 @@ export function ProductCard({ candle, onSelect, onQuickAdd }: ProductCardProps) 
             onClick={() => onSelect(candle)}
             className="mt-2 block text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-[#064E3B]"
           >
-            <h3 className="font-serif font-normal text-2xl leading-snug text-[#171717] group-hover:text-[#064E3B] transition-colors">
+            <h3 className="font-serif font-medium text-2xl leading-[1.15] tracking-tight text-[#171717] group-hover:text-[#064E3B] transition-colors">
               {candle.name}
             </h3>
           </button>
 
-          <p className="mt-1.5 text-xs leading-relaxed text-[#171717] line-clamp-2">
+          <p className="mt-1.5 font-sans text-[11px] font-medium text-[#064E3B] line-clamp-1">
             {candle.scentSummary}
           </p>
+
+          {candle.shortSummary && (
+            <p className="mt-1 font-sans font-light text-xs leading-[1.65] text-[#171717] line-clamp-2">
+              {candle.shortSummary}
+            </p>
+          )}
         </div>
 
         <div className="pt-3.5 border-t border-[#171717] space-y-3">

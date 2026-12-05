@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react';
 import { Menu, Search, ShoppingBag, User, X } from 'lucide-react';
-import { CANDLE_COLLECTIONS, CandleCollection } from '../data/candles';
+import { CANDLE_COLLECTIONS, CandleCollection, CANDLES } from '../data/candles';
 
-export type ActiveNavSection = 'home' | 'shop' | 'winter' | 'craft' | 'account';
+export type ActiveNavSection = 'home' | 'shop' | 'winter' | 'about' | 'craft' | 'account';
 
 interface NavbarProps {
   activeSection: ActiveNavSection;
@@ -15,6 +15,7 @@ interface NavbarProps {
   onNavigateShopAll: () => void;
   onNavigateCollection: (collection: CandleCollection) => void;
   onNavigateWinter: () => void;
+  onNavigateAbout: () => void;
   onNavigateCraft: () => void;
   onNavigateAccount: () => void;
   onOpenCart: () => void;
@@ -31,6 +32,7 @@ export function Navbar({
   onNavigateShopAll,
   onNavigateCollection,
   onNavigateWinter,
+  onNavigateAbout,
   onNavigateCraft,
   onNavigateAccount,
   onOpenCart,
@@ -50,10 +52,18 @@ export function Navbar({
     },
     {
       id: 'winter',
-      label: 'Winter Collection',
+      label: 'Festive',
       onClick: () => {
         setMobileMenuOpen(false);
         onNavigateWinter();
+      },
+    },
+    {
+      id: 'about',
+      label: 'About GLORYA',
+      onClick: () => {
+        setMobileMenuOpen(false);
+        onNavigateAbout();
       },
     },
     {
@@ -85,9 +95,9 @@ export function Navbar({
   return (
     <>
       <header className="no-print sticky top-0 z-40 bg-[#FFFFFF] border-b border-[#171717]">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 h-16 grid grid-cols-3 items-center gap-2 sm:gap-4">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 h-16 grid grid-cols-[1fr_auto_1fr] items-center gap-3 sm:gap-6">
           {/* Left Zone: Mobile Hamburger (< lg) / Desktop Nav Links (lg+) */}
-          <div className="flex items-center">
+          <div className="flex items-center min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
@@ -98,7 +108,7 @@ export function Navbar({
               <Menu className="w-5 h-5" strokeWidth={1.25} />
             </button>
 
-            <nav aria-label="Primary" className="hidden lg:flex items-center gap-6 xl:gap-7 text-xs tracking-[0.06em]">
+            <nav aria-label="Primary" className="hidden lg:flex items-center gap-5 xl:gap-7 font-sans text-xs tracking-[0.06em]">
               {navItems.map((item) => {
                 const isActive = activeSection === item.id;
                 return (
@@ -125,7 +135,7 @@ export function Navbar({
             </nav>
           </div>
 
-          {/* Center Zone: GLORYA Serif Wordmark */}
+          {/* Center Zone: Official GLORYA Candle Logo */}
           <div className="flex justify-center">
             <button
               type="button"
@@ -133,9 +143,15 @@ export function Navbar({
                 setMobileMenuOpen(false);
                 onNavigateHome();
               }}
-              className="min-h-[44px] px-2 inline-flex items-center font-serif font-normal text-2xl sm:text-[28px] tracking-[0.26em] text-[#171717] whitespace-nowrap shrink-0 cursor-pointer hover:text-[#064E3B] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#064E3B]"
+              aria-label="GLORYA Candle — Return to homepage"
+              className="min-h-[44px] px-2 inline-flex items-center justify-center shrink-0 cursor-pointer transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#064E3B]"
             >
-              GLORYA
+              <img
+                src="/assets/aistudio/GLORYA_Candle_Elegant_Logo_79792ceb.png"
+                alt="GLORYA Candle"
+                referrerPolicy="no-referrer"
+                className="h-11 sm:h-12 w-auto object-contain select-none"
+              />
             </button>
           </div>
 
@@ -249,9 +265,12 @@ export function Navbar({
           <div className="w-full max-w-sm h-full bg-[#FFFFFF] border-r border-[#171717] flex flex-col justify-between overflow-y-auto">
             <div>
               <div className="px-5 h-16 border-b border-[#171717] flex items-center justify-between">
-                <span className="font-serif text-2xl tracking-[0.26em] text-[#171717]">
-                  GLORYA
-                </span>
+                <img
+                  src="/assets/aistudio/GLORYA_Candle_Elegant_Logo_79792ceb.png"
+                  alt="GLORYA Candle"
+                  referrerPolicy="no-referrer"
+                  className="h-10 w-auto object-contain select-none"
+                />
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
@@ -301,20 +320,24 @@ export function Navbar({
                   COLLECTIONS
                 </p>
                 <div className="mt-3 divide-y divide-[#171717] border-y border-[#171717]">
-                  {CANDLE_COLLECTIONS.map((col) => (
-                    <button
-                      key={col}
-                      type="button"
-                      onClick={() => {
-                        setMobileMenuOpen(false);
-                        onNavigateCollection(col);
-                      }}
-                      className="w-full min-h-[46px] text-left text-sm text-[#171717] hover:text-[#064E3B] flex items-center justify-between cursor-pointer"
-                    >
-                      <span>{col}</span>
-                      <span className="text-xs tabular-nums">5</span>
-                    </button>
-                  ))}
+                  {CANDLE_COLLECTIONS.map((col) => {
+                    const colCount = CANDLES.filter((c) => c.collection === col).length;
+                    if (colCount === 0) return null;
+                    return (
+                      <button
+                        key={col}
+                        type="button"
+                        onClick={() => {
+                          setMobileMenuOpen(false);
+                          onNavigateCollection(col);
+                        }}
+                        className="w-full min-h-[46px] text-left text-sm text-[#171717] hover:text-[#064E3B] flex items-center justify-between cursor-pointer"
+                      >
+                        <span>{col}</span>
+                        <span className="text-xs tabular-nums">{colCount}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </div>

@@ -54,10 +54,13 @@ export function InvoiceModal({ order, onClose }: InvoiceModalProps) {
           {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-6 pb-6 border-b border-[#171717]">
             <div>
-              <p className="font-serif font-light text-3xl sm:text-4xl tracking-[0.26em] text-[#171717]">
-                GLORYA
-              </p>
-              <p className="mt-1 text-xs text-[#064E3B] font-semibold tracking-[0.1em]">
+              <img
+                src="/assets/aistudio/GLORYA_Candle_Elegant_Logo_79792ceb.png"
+                alt="GLORYA Candle"
+                referrerPolicy="no-referrer"
+                className="h-14 sm:h-16 w-auto object-contain select-none"
+              />
+              <p className="mt-2 text-xs text-[#064E3B] font-semibold tracking-[0.1em]">
                 GLORYA ATELIER PRIVATE LIMITED
               </p>
               <p className="mt-2 text-xs leading-relaxed text-[#171717]">
