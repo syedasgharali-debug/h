@@ -46,6 +46,7 @@ type AdminTab = 'orders' | 'products' | 'cms' | 'inbox' | 'clients';
 
 const EDITABLE_COLLECTIONS: CandleCollection[] = [
   'Festive Collection',
+  'Festive Gift Collection',
   'Sculptural Collection',
   'Premium Gift Collection',
   'Botanical',

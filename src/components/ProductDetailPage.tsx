@@ -459,7 +459,11 @@ export function ProductDetailPage({
             <>
               <ol
                 className={`mt-5 grid grid-cols-1 sm:grid-cols-2 border-t border-l border-[#171717] ${
-                  candle.careList.length === 5 ? 'lg:grid-cols-5' : 'lg:grid-cols-4'
+                  candle.careList.length === 3
+                    ? 'lg:grid-cols-3'
+                    : candle.careList.length === 5
+                      ? 'lg:grid-cols-5'
+                      : 'lg:grid-cols-4'
                 }`}
               >
                 {candle.careList.map((instruction, idx) => (

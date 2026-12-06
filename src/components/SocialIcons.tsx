@@ -1,11 +1,58 @@
 import type { SVGProps } from 'react';
+import type { Order } from '../data/orders';
 
-export const WHATSAPP_CONCIERGE_URL =
-  'https://wa.me/919876543210?text=Hello%20GLORYA%2C%20I%20would%20like%20to%20enquire%20about%20your%20candles.';
+export const GLORYA_WHATSAPP_NUMBER = '917828892842';
+export const GLORYA_WHATSAPP_DISPLAY = '+91 78288 92842';
+export const GLORYA_ORDER_EMAIL = 'gloryacandle@gmail.com';
+
+export const WHATSAPP_CONCIERGE_URL = `https://wa.me/${GLORYA_WHATSAPP_NUMBER}?text=${encodeURIComponent(
+  'Hello GLORYA, I would like to enquire about your candles.'
+)}`;
 
 export const INSTAGRAM_URL = 'https://www.instagram.com/glorya_candle';
 
 export const GLORYA_SOCIAL_HANDLE = '@glorya_candle';
+
+export function buildOrderWhatsAppMessage(order: Order): string {
+  const itemLines = order.items
+    .map(
+      (item, index) =>
+        `${index + 1}. ${item.name} × ${item.quantity} — ₹${Math.round(
+          item.unitPrice * item.quantity
+        ).toLocaleString('en-IN')}`
+    )
+    .join('\n');
+
+  const paymentSummary =
+    order.paymentMethod === 'PhonePe'
+      ? `PhonePe UPI (${order.paymentStatus}${order.transactionId ? ` · Txn: ${order.transactionId}` : ''})`
+      : `Cash on Delivery (${order.paymentStatus})`;
+
+  return [
+    `✨ *NEW GLORYA ORDER CONFIRMATION* ✨`,
+    `Order ID: ${order.id}`,
+    `Invoice: ${order.invoiceNumber}`,
+    ``,
+    `*Customer Details*`,
+    `Name: ${order.shipping.fullName}`,
+    `Mobile: +91 ${order.shipping.mobile}`,
+    `Email: ${order.shipping.email}`,
+    `Address: ${order.shipping.street}, ${order.shipping.city}, ${order.shipping.state} - ${order.shipping.pinCode}`,
+    ``,
+    `*Order Items*`,
+    itemLines,
+    ``,
+    `Subtotal: ₹${Math.round(order.subtotal).toLocaleString('en-IN')}`,
+    `Shipping: ${order.shippingFee === 0 ? 'FREE' : `₹${Math.round(order.shippingFee).toLocaleString('en-IN')}`}`,
+    `*Grand Total (Incl. GST): ₹${Math.round(order.grandTotal).toLocaleString('en-IN')}*`,
+    `Payment: ${paymentSummary}`,
+  ].join('\n');
+}
+
+export function buildOrderWhatsAppUrl(order: Order): string {
+  const text = buildOrderWhatsAppMessage(order);
+  return `https://wa.me/${GLORYA_WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
+}
 
 export type SocialPlatform = 'instagram' | 'facebook' | 'pinterest' | 'whatsapp';
 
@@ -38,7 +85,7 @@ export const GLORYA_SOCIAL_LINKS: SocialLinkItem[] = [
   {
     id: 'whatsapp',
     label: 'WhatsApp',
-    handle: '+91 98765 43210',
+    handle: GLORYA_WHATSAPP_DISPLAY,
     href: WHATSAPP_CONCIERGE_URL,
   },
 ];

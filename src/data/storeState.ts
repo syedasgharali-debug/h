@@ -156,6 +156,7 @@ export const CORE_COLLECTIONS: CollectionSlug[] = [
 
 export const COLLECTION_NAME_TO_SLUG: Record<CandleCollection, CollectionSlug> = {
   'Festive Collection': 'festive',
+  'Festive Gift Collection': 'festive',
   'Sculptural Collection': 'sculptural',
   'Premium Gift Collection': 'premium-gifts',
   Winter: 'festive',
@@ -180,8 +181,8 @@ export const DEFAULT_SITE_CONTENT: SiteContentConfig = {
     'GLORYA began with a simple belief: the objects that live in your home should invite stillness. Every candle is poured by hand in small batches at our Mumbai studio — shaped with patient attention to proportion, scent throw, and the gentle light of an unhurried flame.',
   aboutUsSummary:
     'GLORYA is a handcrafted Indian candle and home fragrance house dedicated to small-batch soy and botanical wax creations, sculptural pillars, ceramic vessels, and curated gift sets delivered Pan-India.',
-  contactEmail: 'concierge@glorya.in',
-  contactPhone: '+91 98765 43210',
+  contactEmail: 'gloryacandle@gmail.com',
+  contactPhone: '+91 78288 92842',
   contactAddress: 'Studio 14, Kala Ghoda, Fort, Mumbai 400001, Maharashtra, India',
   contactHours: 'Monday – Saturday · 10:00 AM – 7:00 PM IST',
 };
@@ -258,11 +259,17 @@ export function getCandlesForCollection(
       (c) =>
         c.collection === 'Premium Gift Collection' ||
         c.collection === 'Festive Collection' ||
+        c.collection === 'Festive Gift Collection' ||
         c.collection === 'Sculptural Collection'
     );
   }
   if (meta.isSpecial === 'bath-body') {
     return [];
+  }
+  if (slug === 'festive') {
+    return candles.filter(
+      (c) => c.collection === 'Festive Collection' || c.collection === 'Festive Gift Collection'
+    );
   }
   if (meta.collectionFilter) {
     return candles.filter((c) => c.collection === meta.collectionFilter);
@@ -297,9 +304,19 @@ export function loadSiteContent(): SiteContentConfig {
     const validIds = Array.isArray(parsed.featuredProductIds)
       ? parsed.featuredProductIds.filter((id) => CANDLES.some((c) => c.id === id))
       : DEFAULT_FEATURED_PRODUCT_IDS;
+    const migratedEmail =
+      !parsed.contactEmail || parsed.contactEmail === 'concierge@glorya.in'
+        ? DEFAULT_SITE_CONTENT.contactEmail
+        : parsed.contactEmail;
+    const migratedPhone =
+      !parsed.contactPhone || parsed.contactPhone === '+91 98765 43210'
+        ? DEFAULT_SITE_CONTENT.contactPhone
+        : parsed.contactPhone;
     return {
       ...DEFAULT_SITE_CONTENT,
       ...parsed,
+      contactEmail: migratedEmail,
+      contactPhone: migratedPhone,
       featuredProductIds:
         validIds.length >= 4 && validIds.length <= 6
           ? validIds

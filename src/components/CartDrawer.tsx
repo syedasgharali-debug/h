@@ -21,6 +21,12 @@ import {
 } from '../data/orders';
 import { CandleArtwork } from './CandleArtwork';
 import { PhonePeModal } from './PhonePeModal';
+import {
+  buildOrderWhatsAppUrl,
+  GLORYA_ORDER_EMAIL,
+  GLORYA_WHATSAPP_DISPLAY,
+  WhatsAppIcon,
+} from './SocialIcons';
 
 export interface CartItem {
   candle: Candle;
@@ -60,6 +66,11 @@ export function CartDrawer({
   const [phonePeOpen, setPhonePeOpen] = useState(false);
   const [formError, setFormError] = useState('');
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
+  const [notifyResult, setNotifyResult] = useState<{
+    pending: boolean;
+    emailSent: boolean;
+    whatsappSent: boolean;
+  }>({ pending: false, emailSent: false, whatsappSent: false });
 
   const [fullName, setFullName] = useState('');
   const [mobile, setMobile] = useState('');
@@ -109,6 +120,7 @@ export function CartDrawer({
     if (step === 'confirmed') {
       setStep('bag');
       setConfirmedOrder(null);
+      setNotifyResult({ pending: false, emailSent: false, whatsappSent: false });
     }
     setPhonePeOpen(false);
     onClose();
@@ -187,6 +199,25 @@ export function CartDrawer({
     setConfirmedOrder(newOrder);
     setPhonePeOpen(false);
     setStep('confirmed');
+
+    // Trigger automated server-side email (gloryacandle@gmail.com) & WhatsApp (+91 78288 92842) notifications
+    setNotifyResult({ pending: true, emailSent: false, whatsappSent: false });
+    void fetch('/api/notify-order', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(newOrder),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { emailSent?: boolean; whatsappSent?: boolean } | null) => {
+        setNotifyResult({
+          pending: false,
+          emailSent: Boolean(data?.emailSent),
+          whatsappSent: Boolean(data?.whatsappSent),
+        });
+      })
+      .catch(() => {
+        setNotifyResult({ pending: false, emailSent: false, whatsappSent: false });
+      });
   };
 
   const handleCheckoutSubmit = (e: React.FormEvent) => {
@@ -673,6 +704,34 @@ export function CartDrawer({
                   </div>
                 </dl>
 
+                {/* Instant WhatsApp & Email Order Confirmation Block */}
+                <div className="mt-5 p-4 bg-[#FFFFFF] border border-[#171717] space-y-3">
+                  <div className="text-xs text-[#171717] leading-relaxed">
+                    <p className="font-semibold tracking-[0.08em] text-[#064E3B] uppercase">
+                      Studio Order Confirmation
+                    </p>
+                    <p className="mt-1">
+                      {notifyResult.pending
+                        ? `Sending order alert to ${GLORYA_ORDER_EMAIL} & WhatsApp (${GLORYA_WHATSAPP_DISPLAY})...`
+                        : notifyResult.emailSent && notifyResult.whatsappSent
+                          ? `Order confirmation sent to ${GLORYA_ORDER_EMAIL} and WhatsApp (${GLORYA_WHATSAPP_DISPLAY}).`
+                          : notifyResult.emailSent
+                            ? `Email confirmation sent to ${GLORYA_ORDER_EMAIL}. Tap below to share your receipt on WhatsApp (${GLORYA_WHATSAPP_DISPLAY}).`
+                            : `Confirm your order receipt directly with our studio on WhatsApp (${GLORYA_WHATSAPP_DISPLAY}) or via ${GLORYA_ORDER_EMAIL}.`}
+                    </p>
+                  </div>
+
+                  <a
+                    href={buildOrderWhatsAppUrl(confirmedOrder)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full min-h-[46px] px-4 bg-[#064E3B] border border-[#064E3B] text-[#FFFFFF] text-xs font-semibold tracking-[0.08em] inline-flex items-center justify-center gap-2 hover:bg-[#171717] hover:border-[#171717] transition-colors"
+                  >
+                    <WhatsAppIcon className="w-4 h-4 shrink-0" />
+                    <span>SEND ORDER CONFIRMATION ON WHATSAPP</span>
+                  </a>
+                </div>
+
                 <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <button
                     type="button"
@@ -689,7 +748,7 @@ export function CartDrawer({
                       handleClose();
                       onOpenMyOrders();
                     }}
-                    className="min-h-[44px] px-4 bg-[#064E3B] border border-[#064E3B] text-[#FFFFFF] text-xs font-medium tracking-[0.06em] cursor-pointer hover:bg-[#171717] hover:border-[#171717] transition-colors"
+                    className="min-h-[44px] px-4 bg-[#D8C3A5] border border-[#171717] text-[#171717] text-xs font-semibold tracking-[0.06em] cursor-pointer hover:bg-[#171717] hover:text-[#FFFFFF] transition-colors"
                   >
                     TRACK IN MY ORDERS
                   </button>

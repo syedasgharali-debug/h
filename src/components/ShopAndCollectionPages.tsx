@@ -26,6 +26,7 @@ type AvailabilityFilter = 'all' | 'in-stock' | 'out-of-stock';
 
 const SHOP_COLLECTIONS: CandleCollection[] = [
   'Festive Collection',
+  'Festive Gift Collection',
   'Sculptural Collection',
   'Premium Gift Collection',
   'Botanical',
