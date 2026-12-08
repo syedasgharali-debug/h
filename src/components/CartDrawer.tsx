@@ -36,6 +36,7 @@ export interface CartItem {
 
 interface CartDrawerProps {
   isOpen: boolean;
+  initialStep?: 'bag' | 'checkout';
   items: CartItem[];
   activeCustomer: CustomerAccount | null;
   onClose: () => void;
@@ -51,6 +52,7 @@ type DrawerStep = 'bag' | 'checkout' | 'confirmed';
 
 export function CartDrawer({
   isOpen,
+  initialStep = 'bag',
   items,
   activeCustomer,
   onClose,
@@ -88,6 +90,13 @@ export function CartDrawer({
       setMobile((prev) => prev || activeCustomer.phone);
     }
   }, [activeCustomer]);
+
+  // Sync requested initial step (e.g., 'checkout' for Buy Now) whenever drawer opens
+  useEffect(() => {
+    if (isOpen && step !== 'confirmed') {
+      setStep(initialStep === 'checkout' && items.length > 0 ? 'checkout' : 'bag');
+    }
+  }, [isOpen, initialStep, items.length]);
 
   // Prevent background scrolling and support Escape key while drawer is open
   useEffect(() => {

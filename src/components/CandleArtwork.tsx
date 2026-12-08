@@ -6,13 +6,11 @@ interface CandleArtworkProps {
   imageOverride?: string;
   className?: string;
   compact?: boolean;
+  fit?: 'cover' | 'contain';
 }
 
 /**
- * Unified 4:5 editorial frame used identically across all 20 GLORYA candles:
- * - Identical top index bar (#FFFFFF with 1px #171717 border)
- * - Identical #D8C3A5 warm beige studio canvas
- * - Identical bottom vessel specification bar (#FFFFFF with 1px #171717 border)
+ * Unified editorial frame used identically across all 20 GLORYA candles:
  * Strictly uses only #D8C3A5, #FFFFFF, #064E3B, and #171717 (zero gradients/shadows).
  */
 export function CandleArtwork({
@@ -20,6 +18,7 @@ export function CandleArtwork({
   imageOverride,
   className = '',
   compact = false,
+  fit = 'cover',
 }: CandleArtworkProps) {
   const [imgFailed, setImgFailed] = useState(false);
   const src = imageOverride || candle.image;
@@ -28,7 +27,11 @@ export function CandleArtwork({
   if (compact) {
     if (hasPhoto && src) {
       return (
-        <div className={`relative w-full h-full overflow-hidden bg-[#D8C3A5] ${className}`}>
+        <div
+          className={`relative w-full h-full flex items-center justify-center bg-[#D8C3A5] ${
+            fit === 'contain' ? '' : 'overflow-hidden'
+          } ${className}`}
+        >
           <img
             src={src}
             alt={`${candle.name} — GLORYA ${candle.collection} Collection`}
@@ -36,13 +39,13 @@ export function CandleArtwork({
             decoding="async"
             referrerPolicy="no-referrer"
             onError={() => setImgFailed(true)}
-            className="w-full h-full object-cover"
+            className={`w-full h-full ${fit === 'contain' ? 'object-contain' : 'object-cover'}`}
           />
         </div>
       );
     }
     return (
-      <div className={`relative w-full h-full overflow-hidden bg-[#D8C3A5] ${className}`}>
+      <div className={`relative w-full h-full flex items-center justify-center bg-[#D8C3A5] ${className}`}>
         <VesselIllustrationSvg candle={candle} compact />
       </div>
     );

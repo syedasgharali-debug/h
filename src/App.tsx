@@ -146,6 +146,7 @@ export default function App() {
 
   const [cartItems, setCartItems] = useState<CartItem[]>(() => loadSavedCart(CANDLES));
   const [cartOpen, setCartOpen] = useState(false);
+  const [cartInitialStep, setCartInitialStep] = useState<'bag' | 'checkout'>('bag');
 
   // Orders, Customers & Admin Session (Preserved 100%)
   const [orders, setOrders] = useState<Order[]>(() => loadOrders());
@@ -264,7 +265,12 @@ export default function App() {
   const goPolicy = (slug: PolicySlug) => navigateToRoute({ view: 'policy', slug });
 
   // Shopping Cart Actions
-  const handleAddToCart = (candle: Candle, quantity = 1, selectedFragrance?: string) => {
+  const handleAddToCart = (
+    candle: Candle,
+    quantity = 1,
+    selectedFragrance?: string,
+    options?: { openCart?: boolean; startCheckout?: boolean }
+  ) => {
     const managed = managedCandles.find((c) => c.id === candle.id);
     if (managed && !managed.available) return;
     const resolvedFragrance = selectedFragrance ?? candle.fragranceVariants?.[0];
@@ -286,6 +292,11 @@ export default function App() {
         { candle: managed ?? candle, quantity, selectedFragrance: resolvedFragrance },
       ];
     });
+
+    if (options?.openCart || options?.startCheckout) {
+      setCartInitialStep(options.startCheckout ? 'checkout' : 'bag');
+      setCartOpen(true);
+    }
   };
 
   const handleUpdateQuantity = (
@@ -652,7 +663,10 @@ export default function App() {
         onNavigateTrackOrder={goTrackOrder}
         onNavigateAccount={goAccount}
         onSelectCandle={goProduct}
-        onOpenCart={() => setCartOpen(true)}
+        onOpenCart={() => {
+          setCartInitialStep('bag');
+          setCartOpen(true);
+        }}
       />
 
       <main className="flex-1">
@@ -870,9 +884,13 @@ export default function App() {
 
       <CartDrawer
         isOpen={cartOpen}
+        initialStep={cartInitialStep}
         items={cartItems}
         activeCustomer={activeCustomer}
-        onClose={() => setCartOpen(false)}
+        onClose={() => {
+          setCartOpen(false);
+          setCartInitialStep('bag');
+        }}
         onUpdateQuantity={handleUpdateQuantity}
         onRemoveItem={handleRemoveItem}
         onOrderCreated={handlePlaceOrder}
