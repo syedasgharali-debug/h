@@ -65,6 +65,7 @@ import { CustomerPortal } from './components/CustomerPortal';
 import { AdminDashboard } from './components/AdminDashboard';
 import { InvoiceModal } from './components/InvoiceModal';
 import { WHATSAPP_CONCIERGE_URL, WhatsAppIcon } from './components/SocialIcons';
+import { SnowOverlay } from './components/SnowOverlay';
 
 const CART_STORAGE_KEY = 'glorya_india_bag_v1';
 
@@ -647,6 +648,8 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#D8C3A5] text-[#171717] overflow-x-clip">
+      <SnowOverlay />
+
       <Navbar
         activeSection={getActiveNavForRoute(route)}
         candles={managedCandles}
