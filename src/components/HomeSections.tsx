@@ -799,7 +799,14 @@ export function ArtOfGiftingSection({
                     </h3>
                   </div>
                   <div className="pt-2 border-t border-[#D8C3A5] flex items-center justify-between text-xs">
-                    <span className="font-semibold tabular-nums">{formatINR(gift.price)}</span>
+                    <span className="flex items-baseline gap-1.5 tabular-nums">
+                      <span className="font-semibold">{formatINR(gift.price)}</span>
+                      {gift.originalPrice && gift.originalPrice > gift.price && (
+                        <span className="text-[11px] text-[#171717]/60 line-through">
+                          {formatINR(gift.originalPrice)}
+                        </span>
+                      )}
+                    </span>
                     <span className="font-semibold tracking-[0.08em] text-[#064E3B] uppercase">
                       View Details →
                     </span>

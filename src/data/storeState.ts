@@ -234,12 +234,14 @@ export function applyProductOverrides(
       collection: ov?.collection ?? candle.collection,
       image: ov?.image && ov.image.trim() ? ov.image.trim() : candle.image,
     };
+    const resolvedOriginalPrice =
+      typeof ov?.originalPrice === 'number' ? ov.originalPrice : candle.originalPrice;
     return {
       ...merged,
       available: ov?.available !== undefined ? ov.available : true,
       originalPrice:
-        typeof ov?.originalPrice === 'number' && ov.originalPrice > merged.price
-          ? ov.originalPrice
+        typeof resolvedOriginalPrice === 'number' && resolvedOriginalPrice > merged.price
+          ? resolvedOriginalPrice
           : undefined,
       fragranceFamily: deriveFragranceFamily(merged),
       normalizedProductType: deriveProductType(merged),
@@ -268,11 +270,19 @@ export function getCandlesForCollection(
   }
   if (slug === 'festive') {
     return candles.filter(
-      (c) => c.collection === 'Festive Collection' || c.collection === 'Festive Gift Collection'
+      (c) =>
+        c.collection === 'Festive Collection' ||
+        c.collection === 'Festive Gift Collection' ||
+        c.secondaryCollections?.includes('Festive Collection') ||
+        c.secondaryCollections?.includes('Festive Gift Collection')
     );
   }
   if (meta.collectionFilter) {
-    return candles.filter((c) => c.collection === meta.collectionFilter);
+    return candles.filter(
+      (c) =>
+        c.collection === meta.collectionFilter ||
+        c.secondaryCollections?.includes(meta.collectionFilter!)
+    );
   }
   return [];
 }

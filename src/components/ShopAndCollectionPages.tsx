@@ -111,7 +111,12 @@ export function ShopAllPage({
   const filteredCandles = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
     const matched = candles.filter((candle) => {
-      if (selectedCollection !== 'All' && candle.collection !== selectedCollection) return false;
+      if (
+        selectedCollection !== 'All' &&
+        candle.collection !== selectedCollection &&
+        !candle.secondaryCollections?.includes(selectedCollection)
+      )
+        return false;
       if (!matchesPriceBand(candle.price, priceBand)) return false;
       if (fragranceFamily !== 'All' && candle.fragranceFamily !== fragranceFamily) return false;
       if (productType !== 'All' && candle.normalizedProductType !== productType) return false;
@@ -121,6 +126,7 @@ export function ShopAllPage({
         const haystack = [
           candle.name,
           candle.collection,
+          ...(candle.secondaryCollections ?? []),
           candle.scentSummary,
           candle.fragrance ?? '',
           candle.fragranceFamily,
