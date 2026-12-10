@@ -18,6 +18,7 @@ import { ContactInquiry, SiteContentConfig } from '../data/storeState';
 import {
   GLORYA_SOCIAL_HANDLE,
   GLORYA_SOCIAL_LINKS,
+  GLORYA_WHATSAPP_NUMBER,
   INSTAGRAM_URL,
   InstagramIcon,
   SocialPlatformIcon,
@@ -282,7 +283,7 @@ export function TrackOrderPage({
 const CONTACT_FAQS = [
   {
     q: 'How long does Pan-India shipping take and what are the charges?',
-    a: 'Orders of ₹3,000 and above receive complimentary insured Pan-India delivery. Orders below ₹3,000 carry a flat ₹199 courier charge. In-stock candles dispatch from Mumbai within 2–3 business days.',
+    a: 'Orders of ₹3,000 and above receive complimentary insured Pan-India delivery. Orders below ₹3,000 carry a flat ₹199 courier charge. In-stock candles dispatch from Raipur within 2–3 business days.',
   },
   {
     q: 'Do you accept custom orders for weddings, Diwali hampers, or corporate gifting?',
@@ -407,7 +408,7 @@ export function ContactPage({
                 Contact Our Studio
               </h1>
               <p className="mt-4 font-sans text-sm leading-[1.8] text-[#171717]">
-                Reach our Mumbai studio for bespoke Diwali and wedding gifting, wholesale inquiries,
+                Reach our Raipur studio for bespoke Diwali and wedding gifting, wholesale inquiries,
                 fragrance recommendations, or order assistance.
               </p>
 
@@ -446,7 +447,12 @@ export function ContactPage({
                       WhatsApp &amp; Phone Concierge
                     </dt>
                     <dd className="mt-0.5 text-sm text-[#171717] tabular-nums">
-                      {siteContent.contactPhone}
+                      <a
+                        href={`tel:+${siteContent.contactPhone.replace(/\D/g, '') || GLORYA_WHATSAPP_NUMBER}`}
+                        className="underline underline-offset-4 hover:text-[#064E3B]"
+                      >
+                        {siteContent.contactPhone}
+                      </a>
                     </dd>
                   </div>
                 </div>
@@ -542,7 +548,7 @@ export function ContactPage({
                     Send Another Note
                   </button>
                   <a
-                    href={`${WHATSAPP_CONCIERGE_URL}&text=${encodeURIComponent(
+                    href={`https://wa.me/${GLORYA_WHATSAPP_NUMBER}?text=${encodeURIComponent(
                       `Hello GLORYA, following up on inquiry ${submittedInquiry.id} (${submittedInquiry.subject}).`
                     )}`}
                     target="_blank"

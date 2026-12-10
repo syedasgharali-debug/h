@@ -50,7 +50,7 @@ export function AboutSection() {
             </h2>
           </div>
           <p className="font-serif italic text-base sm:text-lg text-[#171717]">
-            Studio 14, Kala Ghoda · Mumbai
+            New Rajendra Nagar · Raipur
           </p>
         </div>
 

@@ -187,7 +187,7 @@ export function getRouteSeoMeta(
       return {
         title: 'GLORYA — Handcrafted Luxury Candles & Home Fragrance',
         description:
-          'Discover GLORYA handcrafted Indian soy wax candles, sculptural fluted pillars, and ribboned gift sets poured in small batches in Mumbai.',
+          'Discover GLORYA handcrafted Indian soy wax candles, sculptural fluted pillars, and ribboned gift sets poured in small batches in Raipur.',
         canonicalPath: '/',
       };
     case 'shop':
@@ -240,7 +240,7 @@ export function getRouteSeoMeta(
       return {
         title: 'Craftsmanship — Small-Batch Candle Making | GLORYA',
         description:
-          'Explore GLORYA candle craftsmanship: clean-burning soy wax blends, cotton and wooden wicks, and artisan hand-pouring in Mumbai.',
+          'Explore GLORYA candle craftsmanship: clean-burning soy wax blends, cotton and wooden wicks, and artisan hand-pouring in Raipur.',
         canonicalPath: '/craftsmanship',
       };
     case 'candle-care':
@@ -252,7 +252,7 @@ export function getRouteSeoMeta(
       };
     case 'contact':
       return {
-        title: 'Contact Us — GLORYA Mumbai Candle Atelier',
+        title: 'Contact Us — GLORYA Raipur Candle Atelier',
         description:
           'Reach the GLORYA studio for order assistance, wedding favours, Diwali corporate gifting, and fragrance enquiries.',
         canonicalPath: '/contact',

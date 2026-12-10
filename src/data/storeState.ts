@@ -67,7 +67,7 @@ export const COLLECTION_META_MAP: Record<CollectionSlug, CollectionMeta> = {
     title: 'All Candles',
     eyebrow: 'COMPLETE CANDLE COLLECTION',
     description:
-      'Every small-batch scented candle poured at the GLORYA Mumbai studio — from festive sculpted silhouettes and fluted pillars to botanical ceramic vessels.',
+      'Every small-batch scented candle poured at the GLORYA Raipur studio — from festive sculpted silhouettes and fluted pillars to botanical ceramic vessels.',
     bannerImage: CANDLES[4]?.image ?? STUDIO_IMAGERY.heroWinter,
     isSpecial: 'all-candles',
   },
@@ -112,7 +112,7 @@ export const COLLECTION_META_MAP: Record<CollectionSlug, CollectionMeta> = {
     title: 'Bath & Body',
     eyebrow: 'ATELIER PREVIEW · COMING SOON',
     description:
-      'Botanical bath salts, hand-milled soaps, and body oils currently in small-batch formulation at our Mumbai studio.',
+      'Botanical bath salts, hand-milled soaps, and body oils currently in small-batch formulation at our Raipur studio.',
     bannerImage: STUDIO_IMAGERY.atelierPouring,
     isSpecial: 'bath-body',
   },
@@ -178,12 +178,12 @@ export const DEFAULT_SITE_CONTENT: SiteContentConfig = {
   ourStoryHeroSubtitle:
     'Born from a devotion to quiet daily rituals and sculptural wax craft, GLORYA brings together tactile silhouettes, clean-burning soy blends, and refined botanical fragrance.',
   ourStoryIntro:
-    'GLORYA began with a simple belief: the objects that live in your home should invite stillness. Every candle is poured by hand in small batches at our Mumbai studio — shaped with patient attention to proportion, scent throw, and the gentle light of an unhurried flame.',
+    'GLORYA began with a simple belief: the objects that live in your home should invite stillness. Every candle is poured by hand in small batches at our Raipur studio — shaped with patient attention to proportion, scent throw, and the gentle light of an unhurried flame.',
   aboutUsSummary:
     'GLORYA is a handcrafted Indian candle and home fragrance house dedicated to small-batch soy and botanical wax creations, sculptural pillars, ceramic vessels, and curated gift sets delivered Pan-India.',
   contactEmail: 'gloryacandle@gmail.com',
   contactPhone: '+91 78288 92842',
-  contactAddress: 'Studio 14, Kala Ghoda, Fort, Mumbai 400001, Maharashtra, India',
+  contactAddress: 'New Rajendra Nagar, Raipur, Chhattisgarh 492001, India',
   contactHours: 'Monday – Saturday · 10:00 AM – 7:00 PM IST',
 };
 
@@ -312,11 +312,23 @@ export function loadSiteContent(): SiteContentConfig {
       !parsed.contactPhone || parsed.contactPhone === '+91 98765 43210'
         ? DEFAULT_SITE_CONTENT.contactPhone
         : parsed.contactPhone;
+    const migratedAddress =
+      !parsed.contactAddress ||
+      parsed.contactAddress.includes('Kala Ghoda') ||
+      parsed.contactAddress.includes('Mumbai 400001')
+        ? DEFAULT_SITE_CONTENT.contactAddress
+        : parsed.contactAddress;
+    const migratedStoryIntro =
+      !parsed.ourStoryIntro || parsed.ourStoryIntro.includes('Mumbai studio')
+        ? DEFAULT_SITE_CONTENT.ourStoryIntro
+        : parsed.ourStoryIntro;
     return {
       ...DEFAULT_SITE_CONTENT,
       ...parsed,
       contactEmail: migratedEmail,
       contactPhone: migratedPhone,
+      contactAddress: migratedAddress,
+      ourStoryIntro: migratedStoryIntro,
       featuredProductIds:
         validIds.length >= 4 && validIds.length <= 6
           ? validIds

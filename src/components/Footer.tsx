@@ -90,7 +90,13 @@ export function Footer({
                 >
                   {siteContent.contactEmail}
                 </a>{' '}
-                · <span className="tabular-nums">{siteContent.contactPhone}</span>
+                ·{' '}
+                <a
+                  href={`tel:+${siteContent.contactPhone.replace(/\D/g, '') || '917828892842'}`}
+                  className="underline underline-offset-4 hover:text-[#FFFFFF] tabular-nums"
+                >
+                  {siteContent.contactPhone}
+                </a>
               </p>
             </div>
 

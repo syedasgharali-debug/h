@@ -751,7 +751,7 @@ export function CollectionPage({
               <div className="lg:col-span-5 relative aspect-[4/3] lg:aspect-auto lg:min-h-[380px] bg-[#D8C3A5] overflow-hidden">
                 <img
                   src={meta.bannerImage}
-                  alt="GLORYA Mumbai studio formulation bench"
+                  alt="GLORYA Raipur studio formulation bench"
                   className="lg:absolute lg:inset-0 w-full h-full object-cover"
                 />
               </div>

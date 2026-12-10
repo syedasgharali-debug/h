@@ -31,7 +31,7 @@ export function OurStoryPage({
   onNavigateCraftsmanship: () => void;
 }) {
   const storyGallery = [
-    { src: aboutAtelierImg, caption: 'Small-batch hand pouring at Studio 14, Kala Ghoda' },
+    { src: aboutAtelierImg, caption: 'Small-batch hand pouring at our New Rajendra Nagar, Raipur studio' },
     { src: candles[2]?.image ?? STUDIO_IMAGERY.flutedBeige, caption: 'Sculpted fluted wax forms inspired by classical architecture' },
     { src: candles[3]?.image ?? STUDIO_IMAGERY.winterSculpted, caption: 'Delicate floral motifs finished for keepsake gifting' },
   ];
@@ -284,7 +284,7 @@ export function AboutUsPage({
               An Independent Indian Fragrance Studio
             </h2>
             <p className="font-sans text-sm leading-[1.85] text-[#171717]">
-              Operating from Studio 14, Kala Ghoda in Mumbai, GLORYA designs, pours, and packages
+              Operating from New Rajendra Nagar in Raipur, GLORYA designs, pours, and packages
               handcrafted candles for discerning homes, festive celebrations, and curated gifting
               across India. Rather than outsourcing to mass factories, we maintain tight creative
               control over moulds, wax temperature, wick pairing, and presentation.
@@ -338,7 +338,7 @@ export function AboutUsPage({
             <h3 className="font-serif font-semibold text-2xl text-[#171717]">Commitment to Quality</h3>
             <p className="text-xs leading-[1.75] text-[#171717]">
               Every batch is hand-checked for surface finish, wick centering, and transit-safe
-              cushioning before dispatch from our Mumbai studio.
+              cushioning before dispatch from our Raipur studio.
             </p>
           </div>
           <div className="p-6 bg-[#FFFFFF] border-r border-b border-[#171717] space-y-2.5">
@@ -433,13 +433,13 @@ export function CraftsmanshipPage({
           <div className="lg:col-span-6 p-6 sm:p-10 lg:p-12 flex flex-col justify-between gap-6 border-b lg:border-b-0 lg:border-r border-[#171717]">
             <div>
               <p className="text-[11px] font-semibold tracking-[0.16em] text-[#064E3B] uppercase">
-                MUMBAI ATELIER STANDARDS
+                RAIPUR ATELIER STANDARDS
               </p>
               <h1 className="mt-3 font-serif font-semibold text-4xl sm:text-5xl tracking-tight leading-[1.08] text-[#171717]">
                 Small-Batch Wax Artistry &amp; Botanical Precision
               </h1>
               <p className="mt-4 font-sans text-sm sm:text-[15px] leading-[1.85] text-[#171717]">
-                Every GLORYA vessel is poured by hand in Mumbai using clean-burning soy and
+                Every GLORYA vessel is poured by hand in Raipur using clean-burning soy and
                 botanical wax blends, paired with lead-free braided cotton or crackling wooden wicks
                 for a steady, soot-minimized flame.
               </p>
@@ -654,7 +654,7 @@ export function PolicyPage({
         },
         {
           heading: 'Small-Batch Dispatch Window',
-          body: 'In-stock candles are packed in protective archival cushioning and typically dispatched from Mumbai within 2–3 business days. Metro deliveries generally arrive within 3–5 business days after dispatch.',
+          body: 'In-stock candles are packed in protective archival cushioning and typically dispatched from Raipur within 2–3 business days. Metro deliveries generally arrive within 3–5 business days after dispatch.',
         },
         {
           heading: 'Order Tracking & GST Invoicing',

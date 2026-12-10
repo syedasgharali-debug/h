@@ -1,6 +1,7 @@
 import { Printer, X } from 'lucide-react';
 import { formatINR } from '../data/candles';
 import { calculateGstBreakdown, formatOrderDate, Order } from '../data/orders';
+import { GLORYA_ORDER_EMAIL, GLORYA_WHATSAPP_DISPLAY } from './SocialIcons';
 
 interface InvoiceModalProps {
   order: Order | null;
@@ -64,9 +65,10 @@ export function InvoiceModal({ order, onClose }: InvoiceModalProps) {
                 GLORYA ATELIER PRIVATE LIMITED
               </p>
               <p className="mt-2 text-xs leading-relaxed text-[#171717]">
-                Studio 14, Kala Ghoda Heritage Precinct, Fort<br />
-                Mumbai, Maharashtra 400001, India<br />
-                GSTIN: 27AABCG4821K1Z5 · State Code: 27
+                New Rajendra Nagar<br />
+                Raipur, Chhattisgarh 492001, India<br />
+                GSTIN: 22AABCG4821K1Z5 · State Code: 22<br />
+                Phone / WhatsApp: <span className="tabular-nums">{GLORYA_WHATSAPP_DISPLAY}</span> · {GLORYA_ORDER_EMAIL}
               </p>
             </div>
 

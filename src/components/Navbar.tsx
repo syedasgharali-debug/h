@@ -179,7 +179,7 @@ export function Navbar({
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 min-h-[34px] py-1.5 flex items-center justify-center text-center">
           <p className="font-sans text-[11px] font-semibold tracking-[0.12em] text-[#FFFFFF]">
             <span className="hidden sm:inline">
-              COMPLIMENTARY PAN-INDIA SHIPPING ABOVE ₹3,000 · SMALL-BATCH HAND-POURED IN MUMBAI
+              COMPLIMENTARY PAN-INDIA SHIPPING ABOVE ₹3,000 · SMALL-BATCH HAND-POURED IN RAIPUR
             </span>
             <span className="sm:hidden">FREE INDIA SHIPPING ABOVE ₹3,000 · HAND-POURED</span>
           </p>

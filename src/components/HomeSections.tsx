@@ -667,7 +667,7 @@ export function GloryaExperienceSection({
                 Little Details, Beautiful Moments.
               </h2>
               <p className="mt-4 font-sans text-sm sm:text-[15px] leading-[1.85] text-[#171717] max-w-[56ch]">
-                At our Mumbai studio, fragrance is treated as quiet architecture. Each batch is
+                At our Raipur studio, fragrance is treated as quiet architecture. Each batch is
                 hand-poured in small quantities using clean-burning soy and botanical waxes,
                 balanced for an unhurried glow and layered scent throw that lingers gracefully
                 through living spaces.
@@ -697,7 +697,7 @@ export function GloryaExperienceSection({
           <div className="lg:col-span-5 relative aspect-[4/3] lg:aspect-auto lg:min-h-[380px] bg-[#D8C3A5] overflow-hidden">
             <img
               src={aboutAtelierImg}
-              alt="Hand-pouring pure soy wax at the GLORYA Mumbai studio"
+              alt="Hand-pouring pure soy wax at the GLORYA Raipur studio"
               loading="lazy"
               decoding="async"
               referrerPolicy="no-referrer"
@@ -823,7 +823,7 @@ const CRAFT_HIGHLIGHTS = [
     number: '01',
     title: 'Small-Batch Hand-Pouring',
     summary:
-      'Every vessel and sculptural pillar is poured by hand in Mumbai and inspected for clean wax finish.',
+      'Every vessel and sculptural pillar is poured by hand in Raipur and inspected for clean wax finish.',
   },
   {
     number: '02',
@@ -1022,7 +1022,7 @@ export function HomeNewsletterSection({
               id="home-newsletter-heading"
               className="mt-2 font-serif font-semibold text-3xl sm:text-4xl tracking-tight text-[#171717]"
             >
-              Notes from the Mumbai Studio
+              Notes from the Raipur Studio
             </h2>
             <p className="mt-2.5 font-sans text-sm leading-relaxed text-[#171717] max-w-[48ch]">
               Receive early access to seasonal Indian editions, festive gift box openings, and our
