@@ -514,7 +514,7 @@ export function FeaturedProductsShowcase({
           </button>
         </div>
 
-        <div className={`mt-7 grid ${gridColsClass} gap-4 sm:gap-5 lg:gap-6`}>
+        <div className={`mt-6 lg:mt-7 grid ${gridColsClass} gap-2.5 sm:gap-4 lg:gap-6`}>
           {displayList.map((candle) => (
             <ProductCard
               key={candle.id}

@@ -913,13 +913,15 @@ export default function App() {
 
       <InvoiceModal order={invoiceOrder} onClose={() => setInvoiceOrder(null)} />
 
-      {/* Persistent Floating WhatsApp Concierge (Hidden inside #admin) */}
+      {/* Persistent Floating WhatsApp Concierge (Hidden inside #admin and on mobile PDP so it never overlaps sticky mobile action bar) */}
       <a
         href={WHATSAPP_CONCIERGE_URL}
         target="_blank"
         rel="noopener noreferrer"
         aria-label="Chat with GLORYA on WhatsApp"
-        className="no-print fixed bottom-5 right-5 z-30 min-h-[48px] px-4 bg-[#064E3B] border border-[#171717] text-[#FFFFFF] font-sans text-xs font-semibold tracking-[0.08em] inline-flex items-center gap-2 hover:bg-[#171717] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#171717]"
+        className={`no-print fixed bottom-5 right-5 z-30 min-h-[48px] px-4 bg-[#064E3B] border border-[#171717] text-[#FFFFFF] font-sans text-xs font-semibold tracking-[0.08em] items-center gap-2 hover:bg-[#171717] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#171717] ${
+          route.view === 'product' ? 'hidden lg:inline-flex' : 'inline-flex'
+        }`}
       >
         <WhatsAppIcon className="w-4 h-4 shrink-0" />
         <span className="hidden sm:inline">WhatsApp Concierge</span>

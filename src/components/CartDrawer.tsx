@@ -286,6 +286,17 @@ export function CartDrawer({
             </button>
           </div>
 
+          {/* Mobile-Only (< lg) Compact GLORYA Trust Strip */}
+          {step !== 'confirmed' && (
+            <div className="lg:hidden px-3.5 py-2 bg-[#D8C3A5] border-b border-[#171717] flex items-center justify-center flex-wrap gap-x-2 gap-y-0.5 text-[10px] font-sans font-semibold tracking-[0.04em] text-[#171717] shrink-0">
+              <span>100% Hand-Poured</span>
+              <span aria-hidden="true" className="text-[#064E3B]">·</span>
+              <span className="text-[#064E3B]">PhonePe &amp; COD Available</span>
+              <span aria-hidden="true" className="text-[#064E3B]">·</span>
+              <span>Safe Pan-India Delivery</span>
+            </div>
+          )}
+
           {/* STEP 1: BAG */}
           {step === 'bag' && (
             <>
@@ -504,7 +515,8 @@ export function CartDrawer({
                       <input
                         id="in-mobile"
                         type="tel"
-                        inputMode="numeric"
+                        inputMode="tel"
+                        autoComplete="tel-national"
                         maxLength={10}
                         required
                         value={mobile}
@@ -607,14 +619,15 @@ export function CartDrawer({
                     <button
                       type="button"
                       onClick={() => setPaymentMethod('PhonePe')}
-                      className={`min-h-[54px] p-3 text-left border cursor-pointer transition-colors ${
+                      aria-pressed={paymentMethod === 'PhonePe'}
+                      className={`min-h-[62px] lg:min-h-[54px] p-3.5 lg:p-3 text-left border cursor-pointer transition-colors ${
                         paymentMethod === 'PhonePe'
                           ? 'bg-[#064E3B] border-[#064E3B] text-[#FFFFFF]'
                           : 'bg-[#FFFFFF] border-[#171717] text-[#171717] hover:bg-[#D8C3A5]'
                       }`}
                     >
                       <span className="flex items-center gap-1.5 text-xs font-semibold tracking-[0.06em]">
-                        <ShieldCheck className="w-3.5 h-3.5 shrink-0" strokeWidth={1.25} aria-hidden="true" />
+                        <ShieldCheck className="w-4 h-4 lg:w-3.5 lg:h-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
                         <span>PHONEPE UPI / QR</span>
                       </span>
                       <span
@@ -629,14 +642,15 @@ export function CartDrawer({
                     <button
                       type="button"
                       onClick={() => setPaymentMethod('COD')}
-                      className={`min-h-[54px] p-3 text-left border cursor-pointer transition-colors ${
+                      aria-pressed={paymentMethod === 'COD'}
+                      className={`min-h-[62px] lg:min-h-[54px] p-3.5 lg:p-3 text-left border cursor-pointer transition-colors ${
                         paymentMethod === 'COD'
                           ? 'bg-[#064E3B] border-[#064E3B] text-[#FFFFFF]'
                           : 'bg-[#FFFFFF] border-[#171717] text-[#171717] hover:bg-[#D8C3A5]'
                       }`}
                     >
                       <span className="block text-xs font-semibold tracking-[0.06em]">
-                        CASH ON DELIVERY
+                        CASH ON DELIVERY (COD)
                       </span>
                       <span
                         className={`block mt-1 text-[11px] ${
@@ -650,14 +664,20 @@ export function CartDrawer({
                 </div>
               </div>
 
-              <div className="p-5 sm:p-6 bg-[#D8C3A5] border-t border-[#171717] shrink-0">
+              {/* Sticky Bottom Place Order CTA */}
+              <div className="sticky bottom-0 p-4 sm:p-6 bg-[#D8C3A5] border-t border-[#171717] shrink-0">
                 <button
                   type="submit"
-                  className="w-full min-h-[48px] px-6 bg-[#064E3B] border border-[#064E3B] text-[#FFFFFF] text-xs font-medium tracking-[0.1em] cursor-pointer hover:bg-[#171717] hover:border-[#171717] transition-colors tabular-nums"
+                  className="w-full min-h-[48px] px-6 bg-[#064E3B] border border-[#064E3B] text-[#FFFFFF] text-xs font-semibold tracking-[0.1em] uppercase cursor-pointer hover:bg-[#171717] hover:border-[#171717] transition-colors tabular-nums"
                 >
-                  {paymentMethod === 'PhonePe'
-                    ? `PAY VIA PHONEPE · ${formatINR(grandTotal)}`
-                    : `PLACE COD ORDER · ${formatINR(grandTotal)}`}
+                  <span className="lg:hidden">
+                    Place Order — {formatINR(grandTotal)}
+                  </span>
+                  <span className="hidden lg:inline">
+                    {paymentMethod === 'PhonePe'
+                      ? `PAY VIA PHONEPE · ${formatINR(grandTotal)}`
+                      : `PLACE COD ORDER · ${formatINR(grandTotal)}`}
+                  </span>
                 </button>
               </div>
             </form>

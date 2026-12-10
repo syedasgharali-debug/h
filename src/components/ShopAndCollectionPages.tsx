@@ -195,8 +195,8 @@ export function ShopAllPage({
               </p>
             </div>
 
-            {/* Quick Collection Page Links */}
-            <div className="flex flex-wrap gap-2">
+            {/* Quick Collection Page Links (Desktop lg+ unchanged) */}
+            <div className="hidden lg:flex flex-wrap gap-2">
               {CORE_COLLECTIONS.map((slug) => {
                 const meta = COLLECTION_META_MAP[slug];
                 return (
@@ -215,10 +215,114 @@ export function ShopAllPage({
         </div>
       </section>
 
+      {/* Mobile-Only (< lg) Sticky Compact Search + Horizontal Scrollable Collection Pills */}
+      <div className="lg:hidden sticky top-[76px] z-30 bg-[#FFFFFF] border-b border-[#171717] px-3 py-2.5 space-y-2">
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1 min-w-0">
+            <Search
+              className="w-3.5 h-3.5 text-[#171717] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              strokeWidth={1.6}
+              aria-hidden="true"
+            />
+            <label htmlFor="mobile-shop-search-input" className="sr-only">
+              Search candles
+            </label>
+            <input
+              id="mobile-shop-search-input"
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Search candles, scents..."
+              className="w-full min-h-[40px] pl-8 pr-8 bg-[#FFFFFF] border border-[#171717] font-sans text-xs text-[#171717] placeholder:text-[#171717]/65 focus:border-[#064E3B] focus:outline-none"
+            />
+            {searchTerm && (
+              <button
+                type="button"
+                onClick={() => setSearchTerm('')}
+                aria-label="Clear search query"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 w-7 h-7 flex items-center justify-center text-[#171717] cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" strokeWidth={1.75} />
+              </button>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setFiltersOpen((prev) => !prev)}
+            aria-expanded={filtersOpen}
+            className={`shrink-0 min-h-[40px] px-3 border font-sans text-[11px] font-semibold tracking-[0.06em] uppercase inline-flex items-center gap-1.5 cursor-pointer ${
+              filtersOpen || activeFilterCount > 0
+                ? 'bg-[#064E3B] border-[#064E3B] text-[#FFFFFF]'
+                : 'bg-[#FFFFFF] border-[#171717] text-[#171717]'
+            }`}
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" strokeWidth={1.6} aria-hidden="true" />
+            <span>{activeFilterCount > 0 ? `(${activeFilterCount})` : 'Filter'}</span>
+          </button>
+        </div>
+
+        {/* Single-Row Horizontal Scrollable Collection Pills */}
+        <div
+          role="region"
+          aria-label="Filter by collection"
+          className="flex overflow-x-auto no-scrollbar gap-2 pb-0.5"
+        >
+          <button
+            type="button"
+            onClick={() => setSelectedCollection('All')}
+            aria-pressed={selectedCollection === 'All'}
+            className={`shrink-0 min-h-[32px] px-3 border font-sans text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+              selectedCollection === 'All'
+                ? 'bg-[#064E3B] border-[#064E3B] text-[#FFFFFF]'
+                : 'bg-[#D8C3A5] border-[#171717] text-[#171717]'
+            }`}
+          >
+            All ({candles.length})
+          </button>
+          {SHOP_COLLECTIONS.map((col) => {
+            const active = selectedCollection === col;
+            return (
+              <button
+                key={`pill-${col}`}
+                type="button"
+                onClick={() => setSelectedCollection(col)}
+                aria-pressed={active}
+                className={`shrink-0 min-h-[32px] px-3 border font-sans text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                  active
+                    ? 'bg-[#064E3B] border-[#064E3B] text-[#FFFFFF]'
+                    : 'bg-[#FFFFFF] border-[#171717] text-[#171717]'
+                }`}
+              >
+                {col}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Discovery Toolbar + Collapsible Filter Panel + Catalogue Grid */}
-      <section className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-8 sm:py-10">
-        {/* Toolbar */}
-        <div className="bg-[#FFFFFF] border border-[#171717] p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <section className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-10 py-5 sm:py-8 lg:py-10">
+        {/* Mobile Count + Sort Strip (< lg) */}
+        <div className="lg:hidden flex items-center justify-between gap-2 mb-3">
+          <p className="font-sans text-xs font-semibold text-[#171717] tabular-nums">
+            {displayedCandles.length} of {filteredCandles.length} creations
+          </p>
+          <select
+            aria-label="Sort products on mobile"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as ShopSortOption)}
+            className="min-h-[36px] px-2.5 bg-[#FFFFFF] border border-[#171717] font-sans text-xs font-semibold text-[#171717] focus:border-[#064E3B] focus:outline-none cursor-pointer"
+          >
+            <option value="featured">Sort: Featured</option>
+            <option value="price-asc">Price: Low to High</option>
+            <option value="price-desc">Price: High to Low</option>
+            <option value="alpha-asc">Name: A to Z</option>
+          </select>
+        </div>
+
+        {/* Desktop Toolbar (lg+ 100% unchanged) */}
+        <div className="hidden lg:flex bg-[#FFFFFF] border border-[#171717] p-4 flex-row items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
@@ -234,7 +338,7 @@ export function ShopAllPage({
               <span>Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
             </button>
 
-            <div className="relative flex-1 sm:flex-initial sm:w-64 min-w-[180px]">
+            <div className="relative flex-initial w-64 min-w-[180px]">
               <Search
                 className="w-3.5 h-3.5 text-[#171717] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                 strokeWidth={1.6}
@@ -452,9 +556,9 @@ export function ShopAllPage({
         ) : (
           <>
             <div
-              className={`mt-6 grid grid-cols-2 md:grid-cols-3 ${
+              className={`mt-4 lg:mt-6 grid grid-cols-2 md:grid-cols-3 ${
                 desktopCols === 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'
-              } gap-3.5 sm:gap-5 lg:gap-6`}
+              } gap-2.5 sm:gap-4 lg:gap-6`}
             >
               {displayedCandles.map((candle) => (
                 <ProductCard
@@ -673,7 +777,7 @@ export function CollectionPage({
               Shop All Candles
             </button>
           </div>
-          <div className="mt-6 grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+          <div className="mt-6 grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 lg:gap-5">
             {bathCompanions.map((candle) => (
               <ProductCard
                 key={candle.id}
@@ -844,7 +948,7 @@ export function CollectionPage({
             </button>
           </div>
         ) : (
-          <div className="mt-6 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-5 lg:gap-6">
+          <div className="mt-5 lg:mt-6 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4 lg:gap-6">
             {filteredItems.map((candle) => (
               <ProductCard
                 key={candle.id}
