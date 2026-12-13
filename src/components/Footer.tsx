@@ -249,8 +249,16 @@ export function Footer({
         </div>
 
         {/* Bottom Copyright & Policies Bar */}
-        <div className="mt-12 pt-5 border-t border-[#D8C3A5]/50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs font-sans text-[#D8C3A5]">
-          <p>© 2026 GLORYA Candles</p>
+        <div className="mt-12 pt-5 border-t border-[#D8C3A5]/50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs font-sans text-[#D8C3A5]">
+          <div className="flex items-center gap-3.5">
+            <img
+              src="/assets/aistudio/GLORYA_Candle_Elegant_Logo_79792ceb.png"
+              alt="GLORYA Candle"
+              referrerPolicy="no-referrer"
+              className="h-[36px] w-auto object-contain brightness-0 invert select-none"
+            />
+            <p>© 2026 GLORYA Candles</p>
+          </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             {(
               [

@@ -192,17 +192,20 @@ export function Navbar({
             </button>
           </div>
 
-          {/* Center Zone: Centered GLORYA Serif Wordmark */}
+          {/* Center Zone: Centered Official GLORYA Candle Logo */}
           <div className="flex items-center justify-center">
             <button
               type="button"
               onClick={() => runNav(onNavigateHome)}
-              aria-label="GLORYA — Return to homepage"
-              className="min-h-[44px] px-2 inline-flex items-center justify-center cursor-pointer transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#064E3B]"
+              aria-label="GLORYA Candle — Return to homepage"
+              className="min-h-[44px] px-1 sm:px-2 inline-flex items-center justify-center cursor-pointer transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#064E3B]"
             >
-              <span className="font-serif font-semibold text-[26px] sm:text-[30px] lg:text-[34px] tracking-[0.22em] leading-none text-[#171717] uppercase select-none">
-                GLORYA
-              </span>
+              <img
+                src="/assets/aistudio/GLORYA_Candle_Elegant_Logo_79792ceb.png"
+                alt="GLORYA Candle"
+                referrerPolicy="no-referrer"
+                className="h-[46px] sm:h-[52px] lg:h-[56px] w-auto max-w-[160px] sm:max-w-[205px] object-contain select-none"
+              />
             </button>
           </div>
 
