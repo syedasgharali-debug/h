@@ -26,6 +26,7 @@ interface CustomerPortalProps {
   onSignOut: () => void;
   onViewInvoice: (order: Order) => void;
   onNavigateTrackOrder: () => void;
+  onNavigateAdmin?: () => void;
   onBackToStore: () => void;
 }
 
@@ -38,6 +39,7 @@ export function CustomerPortal({
   onSignOut,
   onViewInvoice,
   onNavigateTrackOrder,
+  onNavigateAdmin,
   onBackToStore,
 }: CustomerPortalProps) {
   const [authTab, setAuthTab] = useState<'signin' | 'signup' | 'recover'>('signin');
@@ -119,16 +121,27 @@ export function CustomerPortal({
             <span className="tracking-[0.06em]">Return to Storefront</span>
           </button>
 
-          {activeCustomer && (
-            <button
-              type="button"
-              onClick={onSignOut}
-              className="min-h-[44px] inline-flex items-center gap-2 px-3.5 border border-[#171717] bg-[#FFFFFF] text-[#171717] hover:bg-[#171717] hover:text-[#FFFFFF] cursor-pointer transition-colors"
-            >
-              <LogOut className="w-3.5 h-3.5" strokeWidth={1.25} aria-hidden="true" />
-              <span>SIGN OUT</span>
-            </button>
-          )}
+          <div className="flex items-center gap-3">
+            {onNavigateAdmin && (
+              <button
+                type="button"
+                onClick={onNavigateAdmin}
+                className="min-h-[44px] px-2 text-[11px] font-semibold tracking-[0.08em] uppercase text-[#171717]/70 hover:text-[#064E3B] cursor-pointer transition-colors"
+              >
+                Admin
+              </button>
+            )}
+            {activeCustomer && (
+              <button
+                type="button"
+                onClick={onSignOut}
+                className="min-h-[44px] inline-flex items-center gap-2 px-3.5 border border-[#171717] bg-[#FFFFFF] text-[#171717] hover:bg-[#171717] hover:text-[#FFFFFF] cursor-pointer transition-colors"
+              >
+                <LogOut className="w-3.5 h-3.5" strokeWidth={1.25} aria-hidden="true" />
+                <span>SIGN OUT</span>
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -389,16 +402,24 @@ export function CustomerPortal({
                             <span className="tabular-nums">{formatOrderDate(order.createdAt)}</span>
                             <span aria-hidden="true">·</span>
                             <span className="font-semibold text-[#064E3B]">
-                              {order.paymentMethod === 'PhonePe'
+                              {order.paymentMethod === 'Razorpay'
+                                ? `Razorpay · ${order.paymentStatus}`
+                                : order.paymentMethod === 'PhonePe'
                                 ? `Paid via PhonePe`
                                 : order.paymentStatus}
                             </span>
                           </div>
-                          {order.transactionId && (
+                          {(order.razorpayPaymentId || order.razorpayOrderId) ? (
+                            <p className="text-[11px] text-[#171717] tabular-nums">
+                              {order.razorpayPaymentId && `Payment ID: ${order.razorpayPaymentId}`}
+                              {order.razorpayPaymentId && order.razorpayOrderId ? ' · ' : ''}
+                              {order.razorpayOrderId && `RZP Order: ${order.razorpayOrderId}`}
+                            </p>
+                          ) : order.transactionId ? (
                             <p className="text-[11px] text-[#171717] tabular-nums">
                               Transaction Ref: {order.transactionId}
                             </p>
-                          )}
+                          ) : null}
                         </div>
 
                         <div className="flex flex-wrap items-center gap-3">
@@ -469,6 +490,19 @@ export function CustomerPortal({
                               );
                             })}
                           </ol>
+                        )}
+
+                        {(order.courierName || order.trackingNumber) && (
+                          <div className="mt-4 p-3.5 bg-[#D8C3A5] border border-[#171717] flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <span className="font-semibold text-[#171717]">
+                              Courier: {order.courierName || 'GLORYA Courier'}
+                            </span>
+                            {order.trackingNumber && (
+                              <span className="font-semibold text-[#064E3B] tabular-nums">
+                                Tracking #: {order.trackingNumber}
+                              </span>
+                            )}
+                          </div>
                         )}
                       </div>
 

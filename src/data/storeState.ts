@@ -1,11 +1,30 @@
 import { Candle, CandleCollection, CANDLES, STUDIO_IMAGERY } from './candles';
 
 export interface ProductOverride {
+  number?: string;
+  name?: string;
+  slug?: string;
+  productType?: string;
   price?: number;
   originalPrice?: number;
   available?: boolean;
   collection?: CandleCollection;
+  secondaryCollections?: CandleCollection[];
+  tagline?: string;
+  fragrance?: string;
+  scentSummary?: string;
+  shortSummary?: string;
+  scentPyramid?: Candle['scentPyramid'];
+  description?: string[];
+  highlights?: string[];
+  specs?: Candle['specs'];
+  specRows?: { label: string; value: string }[];
+  careList?: string[];
   image?: string;
+  galleryImages?: string[];
+  galleryLabels?: string[];
+  fragranceVariants?: string[];
+  variantSwatches?: { name: string; colorHex: string; image?: string }[];
 }
 
 export type ProductOverrideMap = Record<string, ProductOverride>;
@@ -38,6 +57,8 @@ export interface SiteContentConfig {
   contactPhone: string;
   contactAddress: string;
   contactHours: string;
+  onlinePaymentEnabled: boolean;
+  codPaymentEnabled: boolean;
 }
 
 export type CollectionSlug =
@@ -49,7 +70,11 @@ export type CollectionSlug =
   | 'premium-gifts'
   | 'botanical'
   | 'woody-amber'
-  | 'floral-citrus';
+  | 'floral-citrus'
+  | 'gifts-under-499'
+  | 'iced-cafe'
+  | 'not-edible'
+  | 'woody-botanical';
 
 export interface CollectionMeta {
   slug: CollectionSlug;
@@ -58,7 +83,14 @@ export interface CollectionMeta {
   description: string;
   bannerImage: string;
   collectionFilter?: CandleCollection;
-  isSpecial?: 'all-candles' | 'gift-sets' | 'bath-body';
+  isSpecial?:
+    | 'all-candles'
+    | 'gift-sets'
+    | 'bath-body'
+    | 'gifts-under-499'
+    | 'iced-cafe'
+    | 'not-edible'
+    | 'woody-botanical';
 }
 
 export const COLLECTION_META_MAP: Record<CollectionSlug, CollectionMeta> = {
@@ -143,6 +175,46 @@ export const COLLECTION_META_MAP: Record<CollectionSlug, CollectionMeta> = {
     bannerImage: STUDIO_IMAGERY.flutedBeige,
     collectionFilter: 'Floral & Citrus',
   },
+  'gifts-under-499': {
+    slug: 'gifts-under-499',
+    title: 'Curated Gift Sets Under ₹499',
+    eyebrow: 'CHRISTMAS & WINTER GIFTING · 30% OFF',
+    description:
+      'Thoughtful, gift-ready sculptural candles, festive bubble cubes, wooden spice bowls, and keepsake boxes crafted for effortless seasonal gifting under ₹499.',
+    bannerImage:
+      CANDLES.find((c) => c.id === 'glorya-11')?.image ?? STUDIO_IMAGERY.winterSculpted,
+    isSpecial: 'gifts-under-499',
+  },
+  'iced-cafe': {
+    slug: 'iced-cafe',
+    title: 'Artisanal Iced Café Series',
+    eyebrow: 'SCULPTURAL GEL & CREAM WAX TUMBLERS',
+    description:
+      'Hand-layered clear glass tumblers blending creamy marbled wax with translucent mineral gel ice cubes in roasted espresso, wild blueberry milk, and ceremonial Uji matcha.',
+    bannerImage:
+      CANDLES.find((c) => c.id === 'glorya-08')?.image ?? STUDIO_IMAGERY.flutedBeige,
+    isSpecial: 'iced-cafe',
+  },
+  'not-edible': {
+    slug: 'not-edible',
+    title: 'Not Edible, Though',
+    eyebrow: 'ICED LATTE & ARTISANAL MITHAI SERIES',
+    description:
+      'Playfully realistic artisanal candles inspired by Indian mithai platters, iced coffee lattes, wild blueberry milk, and ceremonial matcha — hand-poured strictly for scent and glow.',
+    bannerImage:
+      CANDLES.find((c) => c.id === 'glorya-08')?.image ?? STUDIO_IMAGERY.flutedBeige,
+    isSpecial: 'not-edible',
+  },
+  'woody-botanical': {
+    slug: 'woody-botanical',
+    title: 'Woody & Botanical',
+    eyebrow: 'FOREST WOODS, SPICES & VERDANT HERBS',
+    description:
+      'Grounding compositions of Mysore sandalwood, Atlas cedar, roasted spices, evergreen pine, and crushed botanical leaves poured in clean-burning wax.',
+    bannerImage:
+      CANDLES.find((c) => c.id === 'glorya-11')?.image ?? STUDIO_IMAGERY.obsidianNoir,
+    isSpecial: 'woody-botanical',
+  },
 };
 
 export const CORE_COLLECTIONS: CollectionSlug[] = [
@@ -185,9 +257,13 @@ export const DEFAULT_SITE_CONTENT: SiteContentConfig = {
   contactPhone: '+91 78288 92842',
   contactAddress: 'New Rajendra Nagar, Raipur, Chhattisgarh 492001, India',
   contactHours: 'Monday – Saturday · 10:00 AM – 7:00 PM IST',
+  onlinePaymentEnabled: true,
+  codPaymentEnabled: true,
 };
 
 export const PRODUCT_OVERRIDES_KEY = 'glorya_product_overrides_v1';
+export const CUSTOM_PRODUCTS_KEY = 'glorya_custom_products_v1';
+export const DELETED_PRODUCTS_KEY = 'glorya_deleted_products_v1';
 export const SITE_CONTENT_KEY = 'glorya_site_content_v1';
 export const INQUIRIES_STORAGE_KEY = 'glorya_contact_inquiries_v1';
 export const NEWSLETTER_STORAGE_KEY = 'glorya_newsletter_subscribers_v1';
@@ -224,18 +300,48 @@ export function deriveProductType(candle: Candle): string {
 
 export function applyProductOverrides(
   baseCandles: Candle[],
-  overrides: ProductOverrideMap
+  overrides: ProductOverrideMap,
+  customProducts: Candle[] = [],
+  deletedIds: string[] = []
 ): ManagedCandle[] {
-  return baseCandles.map((candle) => {
+  const deletedSet = new Set(deletedIds);
+  const combined = [...baseCandles, ...customProducts].filter(
+    (candle) => !deletedSet.has(candle.id)
+  );
+
+  return combined.map((candle) => {
     const ov = overrides[candle.id];
     const merged: Candle = {
       ...candle,
+      number: ov?.number?.trim() ? ov.number.trim() : candle.number,
+      name: ov?.name?.trim() ? ov.name.trim() : candle.name,
+      slug: ov?.slug?.trim() ? ov.slug.trim() : candle.slug,
+      productType: ov?.productType !== undefined ? ov.productType : candle.productType,
       price: typeof ov?.price === 'number' && ov.price > 0 ? ov.price : candle.price,
       collection: ov?.collection ?? candle.collection,
+      secondaryCollections:
+        ov?.secondaryCollections !== undefined
+          ? ov.secondaryCollections
+          : candle.secondaryCollections,
+      tagline: ov?.tagline !== undefined ? ov.tagline : candle.tagline,
+      fragrance: ov?.fragrance !== undefined ? ov.fragrance : candle.fragrance,
+      scentSummary: ov?.scentSummary !== undefined ? ov.scentSummary : candle.scentSummary,
+      shortSummary: ov?.shortSummary !== undefined ? ov.shortSummary : candle.shortSummary,
+      scentPyramid: ov?.scentPyramid ?? candle.scentPyramid,
+      description:
+        ov?.description && ov.description.length > 0 ? ov.description : candle.description,
+      highlights: ov?.highlights ?? candle.highlights,
+      specs: ov?.specs ?? candle.specs,
+      specRows: ov?.specRows ?? candle.specRows,
+      careList: ov?.careList ?? candle.careList,
       image: ov?.image && ov.image.trim() ? ov.image.trim() : candle.image,
+      galleryImages: ov?.galleryImages ?? candle.galleryImages,
+      galleryLabels: ov?.galleryLabels ?? candle.galleryLabels,
+      fragranceVariants: ov?.fragranceVariants ?? candle.fragranceVariants,
+      variantSwatches: ov?.variantSwatches ?? candle.variantSwatches,
     };
     const resolvedOriginalPrice =
-      typeof ov?.originalPrice === 'number' ? ov.originalPrice : candle.originalPrice;
+      ov && 'originalPrice' in ov ? ov.originalPrice : candle.originalPrice;
     return {
       ...merged,
       available: ov?.available !== undefined ? ov.available : true,
@@ -247,6 +353,44 @@ export function applyProductOverrides(
       normalizedProductType: deriveProductType(merged),
     };
   });
+}
+
+export function loadCustomProducts(): Candle[] {
+  try {
+    const raw = window.localStorage.getItem(CUSTOM_PRODUCTS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as Candle[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveCustomProducts(products: Candle[]): void {
+  try {
+    window.localStorage.setItem(CUSTOM_PRODUCTS_KEY, JSON.stringify(products));
+  } catch {
+    // Ignore storage quota errors safely
+  }
+}
+
+export function loadDeletedProductIds(): string[] {
+  try {
+    const raw = window.localStorage.getItem(DELETED_PRODUCTS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as string[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveDeletedProductIds(ids: string[]): void {
+  try {
+    window.localStorage.setItem(DELETED_PRODUCTS_KEY, JSON.stringify(ids));
+  } catch {
+    // Safe fallback
+  }
 }
 
 export function getCandlesForCollection(
@@ -267,6 +411,29 @@ export function getCandlesForCollection(
   }
   if (meta.isSpecial === 'bath-body') {
     return [];
+  }
+  if (meta.isSpecial === 'gifts-under-499') {
+    return candles.filter((c) => c.price <= 499);
+  }
+  if (meta.isSpecial === 'iced-cafe') {
+    return candles.filter((c) => c.name.toLowerCase().startsWith('ice '));
+  }
+  if (meta.isSpecial === 'not-edible') {
+    return candles.filter(
+      (c) =>
+        c.name.toLowerCase().startsWith('ice ') ||
+        c.id === 'glorya-07' ||
+        c.id === 'glorya-02'
+    );
+  }
+  if (meta.isSpecial === 'woody-botanical') {
+    return candles.filter(
+      (c) =>
+        c.collection === 'Woody & Amber' ||
+        c.collection === 'Botanical' ||
+        c.secondaryCollections?.includes('Woody & Amber') ||
+        c.secondaryCollections?.includes('Botanical')
+    );
   }
   if (slug === 'festive') {
     return candles.filter(

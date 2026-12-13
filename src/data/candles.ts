@@ -54,6 +54,7 @@ export interface Candle {
   tagline: string;
   fragrance?: string;
   fragranceVariants?: string[];
+  variantSwatches?: { name: string; colorHex: string; image?: string }[];
   scentSummary: string;
   shortSummary?: string;
   scentPyramid: ScentPyramid;
@@ -547,7 +548,8 @@ export const CANDLES: Candle[] = [
     brand: 'GLORYA',
     productType: 'Sculptural Gel & Botanical Bowl Candle',
     collection: 'Sculptural Collection',
-    price: 2499,
+    price: 699,
+    originalPrice: 999,
     tagline: 'Tranquil Water Gardens at Dawn.',
     fragrance: 'Water Lily, Pink Lotus & White Tea',
     scentSummary: 'Water Lily, Pink Lotus & White Tea',
@@ -971,6 +973,7 @@ export const CANDLES: Candle[] = [
     collection: 'Festive Collection',
     secondaryCollections: ['Woody & Amber', 'Floral & Citrus'],
     price: 499,
+    originalPrice: 713,
     tagline: 'Warm Natural Woodcraft Crowned with Whole Spiced Botanicals.',
     fragrance: 'Sun-Dried Sweet Orange Peel, Ceylon Cinnamon, Star Anise & Smoked Cedarwood',
     scentSummary: 'Sun-Dried Sweet Orange Peel · Ceylon Cinnamon · Star Anise · Smoked Cedarwood',
@@ -1063,6 +1066,7 @@ export const CANDLES: Candle[] = [
     collection: 'Festive Collection',
     secondaryCollections: ['Sculptural Collection', 'Woody & Amber'],
     price: 399,
+    originalPrice: 570,
     tagline: 'Two-Tone Ivory & Crimson Sculptural Bubble Cube with Holly & Gold Bell.',
     fragrance: 'Frosted Cranberry, Spiced Mulled Wine, Ceylon Cinnamon & Warm Amber',
     scentSummary: 'Frosted Cranberry · Spiced Mulled Wine · Ceylon Cinnamon · Warm Amber',
@@ -1149,6 +1153,7 @@ export const CANDLES: Candle[] = [
     collection: 'Festive Collection',
     secondaryCollections: ['Sculptural Collection', 'Botanical', 'Woody & Amber'],
     price: 399,
+    originalPrice: 570,
     tagline: 'Two-Tone Ivory & Forest-Green Bubble Cube with Crimson Holly & Gold Bell.',
     fragrance: 'Siberian Fir Needle, Blue Spruce, Crushed Juniper & Atlas Cedarwood',
     scentSummary: 'Siberian Fir Needle · Blue Spruce · Crushed Juniper · Atlas Cedarwood',
@@ -1230,6 +1235,7 @@ export const CANDLES: Candle[] = [
     collection: 'Festive Collection',
     secondaryCollections: ['Sculptural Collection', 'Floral & Citrus', 'Woody & Amber'],
     price: 399,
+    originalPrice: 570,
     tagline: 'Monochrome Creamy Ivory Bubble Cube with Crimson Holly & Gold Bell.',
     fragrance: 'Sweet Mandarin Blossom, White Jasmine, Whipped Vanilla & Mysore Sandalwood',
     scentSummary: 'Sweet Mandarin Blossom · White Jasmine · Whipped Vanilla · Mysore Sandalwood',
@@ -1304,46 +1310,87 @@ export const CANDLES: Candle[] = [
   },
 
   // =========================================================================
-  // WOODY & AMBER COLLECTION (15)
+  // PRODUCT #15 — FESTIVE COLLECTION · SCULPTURAL COLLECTION · GIFT SETS (15)
   // =========================================================================
   {
     id: 'glorya-15',
-    slug: 'palo-santo-travertine',
+    slug: 'merry-christmas-wooden-dough-bowl-candle',
     number: '15',
-    name: 'Palo Santo Travertine',
-    collection: 'Woody & Amber',
-    price: 4200,
-    tagline: 'Sacred timber and dry temple frankincense in a wide stoneware bowl.',
-    scentSummary: 'Palo Santo Wood · Frankincense Tear · Cypress · Dry Amber',
+    name: 'Merry Christmas Wooden Dough Bowl Candle',
+    brand: 'GLORYA',
+    productType: 'Sculptural Wooden Dough Bowl Candle',
+    collection: 'Festive Collection',
+    secondaryCollections: ['Sculptural Collection', 'Premium Gift Collection'],
+    price: 999,
+    originalPrice: 1429,
+    tagline: 'Heirloom Holiday Dough Bowl with Hand-Piped Pine Wreath & Twin Flames.',
+    fragrance: 'Siberian Fir Needle, Ceylon Cinnamon, Crushed Cranberry & Smoked Cedarwood',
+    scentSummary: 'Siberian Fir Needle · Ceylon Cinnamon · Crushed Cranberry · Smoked Cedarwood',
+    shortSummary:
+      'Hand-carved wooden dough bowl candle filled with creamy ivory wax, bordered by a piped pine wreath, miniature snowman, red bow, Christmas stocking, and raised "MERRY CHRISTMAS" tiles.',
     scentPyramid: {
-      top: 'Crisp Cypress, Citron Zest',
-      heart: 'Peruvian Palo Santo, Omani Frankincense',
-      base: 'Dry Mineral Amber, Sandalwood',
+      top: 'Siberian Fir Needle, Crisp Winter Air, Sweet Orange Peel',
+      heart: 'Ceylon Cinnamon Bark, Clove Bud, Crushed Cranberry',
+      base: 'Smoked Cedarwood, Warm Amber, Madagascar Vanilla Bean',
     },
     description: [
-      'Poured into a wide architectural footed stoneware bowl, Palo Santo Travertine fills open-plan living spaces with meditative woodsmoke and pure frankincense.',
-      'Its generous melt pool delivers an effortless, calming presence across large dining rooms.',
+      'Designed as an heirloom centerpiece for holiday tablescapes and festive gifting, the Merry Christmas Wooden Dough Bowl Candle pairs rustic solid woodcraft with intricate hand-piped wax artistry. Poured into a smoothly carved, rounded-corner wooden dough bowl, the creamy ivory wax center spells out "MERRY CHRISTMAS" in raised letter tiles flanked by dual cotton wicks.',
+      'Framing the center is a lush, hand-piped evergreen pine and holly wreath accented with pearl and gold beads, a crimson ribbon bow, a cheerful top-hatted snowman, a festive stocking, and winter holly berries. When lit, the twin flames cast a warm, inviting glow across the sculpted wreath while releasing a rich holiday aroma of freshly cut pine, warm cinnamon spice, and vanilla woods—and once finished, the solid wooden bowl can be cleaned and reused as a decorative catchall or centerpiece tray.',
     ],
     highlights: [
-      'Wide footed architectural ceramic centerpiece bowl',
-      'Sustainably sourced palo santo and frankincense profile',
-      '72 hours of calm, steady fragrance diffusion',
-      'Repurpose as a sculptural stone catchall tray',
+      'Hand-carved solid wooden dough bowl (reusable as a decorative catchall or centerpiece tray)',
+      'Hand-piped evergreen pine and holly wreath with pearl & gold beads, crimson bow, top-hatted snowman & Christmas stocking',
+      'Raised "MERRY CHRISTMAS" letter tiles set in creamy ivory wax flanked by dual braided cotton wicks',
+      'Rich holiday scent of Siberian fir needle, Ceylon cinnamon, crushed cranberry, smoked cedarwood & Madagascar vanilla',
+      '500 g (17.6 oz) net wax weight with 30 hours estimated burn time',
+      'Heirloom holiday centerpiece ideal for tablescapes and festive gifting',
     ],
     specs: {
-      burnTime: '72 Hours',
-      wax: '100% Pure Soy & Coconut Blend',
-      wick: 'Unbleached Braided Cotton',
-      netWeight: '320g / 11.3 oz',
-      vessel: 'Footed Matte White Ceramic Bowl',
-      dimensions: '6.8 cm (H) × 12.0 cm (D)',
+      burnTime: '30 hours',
+      wax: 'Hand-poured natural soy-paraffin sculptural wax blend',
+      wick: '2 lead-free braided cotton wicks',
+      netWeight: '500 g (17.6 oz)',
+      vessel: 'Hand-carved solid wooden dough bowl (reusable)',
+      dimensions: '20.3 cm × 10.2 cm (8 in × 4 in)',
     },
+    specRows: [
+      { label: 'Brand', value: 'GLORYA' },
+      { label: 'Product Type', value: 'Sculptural Wooden Dough Bowl Candle' },
+      { label: 'Collection', value: 'Festive Collection · Sculptural Collection · Gift Sets' },
+      { label: 'Dimensions', value: '20.3 cm × 10.2 cm (8 in × 4 in)' },
+      { label: 'Net Wax Weight', value: '500 g (17.6 oz)' },
+      { label: 'Estimated Burn Time', value: '30 hours' },
+      { label: 'Wicks', value: '2 lead-free braided cotton wicks' },
+      { label: 'Wax Composition', value: 'Hand-poured natural soy-paraffin sculptural wax blend' },
+      { label: 'Vessel Material', value: 'Hand-carved solid wooden dough bowl (reusable)' },
+      { label: 'Handmade', value: 'Yes' },
+    ],
     careTabs: STANDARD_CARE_TABS,
+    careList: [
+      'Trim both cotton wicks to 5 mm (¼ in) before each lighting to ensure clean, steady flames.',
+      'Place the wooden bowl on a level, heat-resistant tray or coaster, and burn for 2–3 hours per session so the wax melts evenly across the center.',
+      'Keep away from drafts, children, and pets, and extinguish once 1 cm of wax remains at the bottom of the wooden vessel.',
+    ],
+    artisanNote:
+      'Each wooden dough bowl is carved from solid wood and finished by hand with piped botanical detailing, making every holiday centerpiece one of a kind.',
+    editionNote: 'Holiday Centerpiece Edition',
+    isFeatured: true,
+    image: '/assets/aistudio/Gemini_Generated_Image_ohg1yaohg1yaohg1__1__d7caac5c.jpeg',
+    galleryImages: [
+      '/assets/aistudio/Gemini_Generated_Image_ohg1yaohg1yaohg1__1__d7caac5c.jpeg',
+      '/assets/aistudio/Gemini_Generated_Image_ohg1yaohg1yaohg1__2__100fb525.jpeg',
+      '/assets/aistudio/Gemini_Generated_Image_ohg1yaohg1yaohg1__3__05eb4db5.jpeg',
+    ],
+    galleryLabels: [
+      'Studio Hero View',
+      'Lit Interior Ambiance',
+      'Macro Craftsmanship Detail View',
+    ],
     vesselDesign: {
-      shape: 'footed-bowl',
-      vesselHex: '#FFFFFF',
+      shape: 'low-bowl',
+      vesselHex: '#064E3B',
       backdropHex: '#D8C3A5',
-      motif: 'minimal-plaque',
+      motif: 'winter-evergreen',
     },
   },
 

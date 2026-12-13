@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react';
 import {
+  AlertCircle,
   ArrowLeft,
   Check,
   FileText,
+  Loader2,
   Minus,
   Plus,
+  RefreshCw,
   ShieldCheck,
   ShoppingBag,
   Trash2,
@@ -19,8 +22,14 @@ import {
   PaymentMethod,
   STANDARD_SHIPPING_FEE_INR,
 } from '../data/orders';
+import {
+  createRazorpayOrder,
+  fetchRazorpayStatus,
+  loadRazorpayCheckoutScript,
+  RazorpayGatewayStatus,
+  verifyRazorpayPayment,
+} from '../utils/razorpay';
 import { CandleArtwork } from './CandleArtwork';
-import { PhonePeModal } from './PhonePeModal';
 import {
   buildOrderWhatsAppUrl,
   GLORYA_ORDER_EMAIL,
@@ -39,6 +48,8 @@ interface CartDrawerProps {
   initialStep?: 'bag' | 'checkout';
   items: CartItem[];
   activeCustomer: CustomerAccount | null;
+  onlinePaymentEnabled?: boolean;
+  codPaymentEnabled?: boolean;
   onClose: () => void;
   onUpdateQuantity: (candleId: string, delta: number, selectedFragrance?: string) => void;
   onRemoveItem: (candleId: string, selectedFragrance?: string) => void;
@@ -55,6 +66,8 @@ export function CartDrawer({
   initialStep = 'bag',
   items,
   activeCustomer,
+  onlinePaymentEnabled = true,
+  codPaymentEnabled = true,
   onClose,
   onUpdateQuantity,
   onRemoveItem,
@@ -64,8 +77,12 @@ export function CartDrawer({
   onOpenMyOrders,
 }: CartDrawerProps) {
   const [step, setStep] = useState<DrawerStep>('bag');
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('PhonePe');
-  const [phonePeOpen, setPhonePeOpen] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(() =>
+    onlinePaymentEnabled ? 'Razorpay' : 'COD'
+  );
+  const [razorpayStatus, setRazorpayStatus] = useState<RazorpayGatewayStatus | null>(null);
+  const [paymentBusy, setPaymentBusy] = useState<'idle' | 'creating' | 'verifying'>('idle');
+  const [paymentRetryAvailable, setPaymentRetryAvailable] = useState(false);
   const [formError, setFormError] = useState('');
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
   const [notifyResult, setNotifyResult] = useState<{
@@ -81,6 +98,7 @@ export function CartDrawer({
   const [city, setCity] = useState('');
   const [stateName, setStateName] = useState('Maharashtra');
   const [pinCode, setPinCode] = useState('');
+  const [giftNote, setGiftNote] = useState('');
 
   // Pre-fill signed-in customer details when opening checkout
   useEffect(() => {
@@ -98,13 +116,29 @@ export function CartDrawer({
     }
   }, [isOpen, initialStep, items.length]);
 
+  // Sync payment method when admin toggles online/COD availability
+  useEffect(() => {
+    if (paymentMethod === 'Razorpay' && !onlinePaymentEnabled && codPaymentEnabled) {
+      setPaymentMethod('COD');
+    } else if (paymentMethod === 'COD' && !codPaymentEnabled && onlinePaymentEnabled) {
+      setPaymentMethod('Razorpay');
+    }
+  }, [onlinePaymentEnabled, codPaymentEnabled, paymentMethod]);
+
+  // Fetch masked Razorpay status when entering Checkout
+  useEffect(() => {
+    if (isOpen && step === 'checkout') {
+      void fetchRazorpayStatus().then((status) => setRazorpayStatus(status));
+    }
+  }, [isOpen, step]);
+
   // Prevent background scrolling and support Escape key while drawer is open
   useEffect(() => {
     if (!isOpen) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !phonePeOpen) {
+      if (e.key === 'Escape' && paymentBusy === 'idle') {
         onClose();
       }
     };
@@ -113,25 +147,43 @@ export function CartDrawer({
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [isOpen, phonePeOpen, onClose]);
+  }, [isOpen, paymentBusy, onClose]);
 
   if (!isOpen) return null;
 
   const subtotal = items.reduce((sum, item) => sum + item.candle.price * item.quantity, 0);
+  const compareAtSubtotal = items.reduce((sum, item) => {
+    const compareAt =
+      item.candle.originalPrice && item.candle.originalPrice > item.candle.price
+        ? item.candle.originalPrice
+        : item.candle.price;
+    return sum + compareAt * item.quantity;
+  }, 0);
+  const totalSavings = Math.max(0, compareAtSubtotal - subtotal);
+  const savingsPercent =
+    compareAtSubtotal > 0 ? Math.round((totalSavings / compareAtSubtotal) * 100) : 0;
+
   const totalCount = items.reduce((sum, item) => sum + item.quantity, 0);
   const qualifiesFreeShipping = subtotal >= FREE_SHIPPING_THRESHOLD_INR;
-  const shippingFee = subtotal === 0 || qualifiesFreeShipping ? 0 : STANDARD_SHIPPING_FEE_INR;
+  const isPrepaidFreeShipping = step === 'checkout' && paymentMethod === 'Razorpay';
+  const shippingFee =
+    subtotal === 0 || qualifiesFreeShipping || isPrepaidFreeShipping
+      ? 0
+      : STANDARD_SHIPPING_FEE_INR;
   const grandTotal = subtotal + shippingFee;
   const remainingForFreeShipping = Math.max(0, FREE_SHIPPING_THRESHOLD_INR - subtotal);
   const progressRatio = Math.min(1, subtotal / FREE_SHIPPING_THRESHOLD_INR);
 
   const handleClose = () => {
+    if (paymentBusy !== 'idle') return;
     if (step === 'confirmed') {
       setStep('bag');
       setConfirmedOrder(null);
+      setGiftNote('');
       setNotifyResult({ pending: false, emailSent: false, whatsappSent: false });
     }
-    setPhonePeOpen(false);
+    setFormError('');
+    setPaymentRetryAvailable(false);
     onClose();
   };
 
@@ -165,14 +217,18 @@ export function CartDrawer({
     return true;
   };
 
-  const finalizeOrder = (method: PaymentMethod, transactionId?: string) => {
-    const orderNum = Math.floor(8500 + Math.random() * 1400);
+  const finalizeCodOrder = () => {
+    const orderNum = Math.floor(1050 + Math.random() * 8900);
     const invNum = Math.floor(1000 + Math.random() * 8999);
     const cleanMobile = mobile.replace(/\D/g, '');
     const cleanPin = pinCode.replace(/\D/g, '');
 
+    const finalShippingFee =
+      subtotal === 0 || qualifiesFreeShipping ? 0 : STANDARD_SHIPPING_FEE_INR;
+    const finalGrandTotal = subtotal + finalShippingFee;
+
     const newOrder: Order = {
-      id: `GLR-IN-${orderNum}`,
+      id: `GLR-${orderNum}`,
       invoiceNumber: `INV-GLR-2026-${invNum}`,
       createdAt: new Date().toISOString(),
       customerEmail: email.trim().toLowerCase(),
@@ -187,29 +243,29 @@ export function CartDrawer({
       },
       items: items.map((item) => ({
         candleId: item.candle.id,
-        name: item.selectedFragrance
-          ? `${item.candle.name} (${item.selectedFragrance})`
-          : item.candle.name,
+        name: item.candle.name,
+        variant: item.selectedFragrance,
         collection: item.candle.collection,
         unitPrice: item.candle.price,
+        originalUnitPrice: item.candle.originalPrice,
         quantity: item.quantity,
         netWeight: item.candle.specs.netWeight,
+        image: item.candle.image,
       })),
       subtotal,
-      shippingFee,
-      grandTotal,
-      paymentMethod: method,
-      paymentStatus: method === 'PhonePe' ? 'Paid' : 'COD Pending',
-      transactionId,
-      fulfillmentStatus: 'Placed',
+      shippingFee: finalShippingFee,
+      grandTotal: finalGrandTotal,
+      paymentMethod: 'COD',
+      paymentStatus: 'COD Pending',
+      fulfillmentStatus: 'Pending',
+      giftNote: giftNote.trim() || undefined,
     };
 
     onOrderCreated(newOrder);
     setConfirmedOrder(newOrder);
-    setPhonePeOpen(false);
     setStep('confirmed');
 
-    // Trigger automated server-side email (gloryacandle@gmail.com) & WhatsApp (+91 78288 92842) notifications
+    // Trigger server-side studio notification
     setNotifyResult({ pending: true, emailSent: false, whatsappSent: false });
     void fetch('/api/notify-order', {
       method: 'POST',
@@ -229,14 +285,182 @@ export function CartDrawer({
       });
   };
 
+  /**
+   * Secure 3-Step Razorpay Checkout Flow:
+   * 1. Server calculates authoritative total in paise & creates Razorpay order
+   * 2. Official Razorpay Standard Checkout modal captures payment
+   * 3. Server verifies HMAC-SHA256 signature before marking Paid & clearing cart
+   */
+  const initiateRazorpayPayment = async () => {
+    setFormError('');
+    setPaymentRetryAvailable(false);
+    setPaymentBusy('creating');
+
+    const cleanMobile = mobile.replace(/\D/g, '');
+    const cleanPin = pinCode.replace(/\D/g, '');
+
+    try {
+      // Step 1: Authoritative server-side order creation (no client prices sent)
+      const orderRes = await createRazorpayOrder({
+        items: items.map((item) => ({
+          productId: item.candle.id,
+          variant: item.selectedFragrance,
+          quantity: item.quantity,
+        })),
+        customer: {
+          fullName: fullName.trim(),
+          mobile: cleanMobile,
+          email: email.trim().toLowerCase(),
+          street: street.trim(),
+          city: city.trim(),
+          state: stateName,
+          pinCode: cleanPin,
+        },
+        giftNote: giftNote.trim() || undefined,
+      });
+
+      if (!orderRes.ok || !orderRes.razorpayOrderId || !orderRes.keyId || !orderRes.internalOrderId) {
+        if (orderRes.code === 'RAZORPAY_NOT_CONFIGURED') {
+          setRazorpayStatus({
+            configured: false,
+            mode: 'unconfigured',
+            maskedKeyId: null,
+            webhookConfigured: false,
+            missingKeys: orderRes.missingKeys ?? [
+              'RAZORPAY_KEY_ID',
+              'RAZORPAY_KEY_SECRET',
+              'RAZORPAY_WEBHOOK_SECRET',
+            ],
+          });
+        }
+        setFormError(orderRes.error || 'Could not initialize Razorpay checkout.');
+        setPaymentRetryAvailable(true);
+        setPaymentBusy('idle');
+        return;
+      }
+
+      // Step 2: Dynamically load official Razorpay Standard Checkout SDK
+      const sdkLoaded = await loadRazorpayCheckoutScript();
+      if (!sdkLoaded || !window.Razorpay) {
+        setFormError(
+          'Unable to load Razorpay Checkout right now. Please check your internet connection and retry.'
+        );
+        setPaymentRetryAvailable(true);
+        setPaymentBusy('idle');
+        return;
+      }
+
+      const internalOrderId = orderRes.internalOrderId;
+      let handledFinalEvent = false;
+
+      const rzp = new window.Razorpay({
+        key: orderRes.keyId,
+        amount: orderRes.amount ?? Math.round(grandTotal * 100),
+        currency: orderRes.currency ?? 'INR',
+        name: 'GLORYA Candles',
+        description: `Order #${internalOrderId} — Handcrafted Candles`,
+        order_id: orderRes.razorpayOrderId,
+        prefill: {
+          name: fullName.trim(),
+          email: email.trim().toLowerCase(),
+          contact: `+91${cleanMobile}`,
+        },
+        notes: {
+          internalOrderId,
+        },
+        theme: {
+          color: '#064E3B',
+        },
+        modal: {
+          confirm_close: true,
+          ondismiss: () => {
+            if (!handledFinalEvent) {
+              setPaymentBusy('idle');
+              setPaymentRetryAvailable(true);
+              setFormError(
+                'Payment window was closed before completion. Your bag is saved — click Retry Payment whenever ready.'
+              );
+            }
+          },
+        },
+        handler: async (response) => {
+          handledFinalEvent = true;
+          setPaymentBusy('verifying');
+          setFormError('');
+
+          try {
+            // Step 3: Mandatory server-side HMAC-SHA256 verification
+            const verifyRes = await verifyRazorpayPayment({
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature,
+              internalOrderId,
+            });
+
+            if (!verifyRes.ok || !verifyRes.verified || !verifyRes.order) {
+              setPaymentBusy('idle');
+              setPaymentRetryAvailable(true);
+              setFormError(
+                verifyRes.error ||
+                  'Payment signature could not be verified. If money was debited, contact studio support with your Payment ID.'
+              );
+              return;
+            }
+
+            // Signature verified! Mark order confirmed, clear cart, and show receipt
+            onOrderCreated(verifyRes.order);
+            setConfirmedOrder(verifyRes.order);
+            setNotifyResult({
+              pending: false,
+              emailSent: Boolean(verifyRes.emailSent),
+              whatsappSent: Boolean(verifyRes.whatsappSent),
+            });
+            setPaymentBusy('idle');
+            setPaymentRetryAvailable(false);
+            setStep('confirmed');
+          } catch {
+            setPaymentBusy('idle');
+            setPaymentRetryAvailable(true);
+            setFormError(
+              'Network error while verifying payment signature. Please retry or check Track My Order shortly.'
+            );
+          }
+        },
+      });
+
+      rzp.on('payment.failed', (failRes) => {
+        handledFinalEvent = true;
+        setPaymentBusy('idle');
+        setPaymentRetryAvailable(true);
+        const reason =
+          failRes?.error?.description ||
+          failRes?.error?.reason ||
+          'Your bank or UPI provider declined the transaction.';
+        setFormError(`Payment failed: ${reason} Please try again or switch payment mode.`);
+      });
+
+      setPaymentBusy('idle');
+      rzp.open();
+    } catch {
+      setPaymentBusy('idle');
+      setPaymentRetryAvailable(true);
+      setFormError('Unable to start Razorpay checkout. Please try again.');
+    }
+  };
+
   const handleCheckoutSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (paymentBusy !== 'idle') return;
+    if (!onlinePaymentEnabled && !codPaymentEnabled) {
+      setFormError('No payment methods are currently enabled. Please contact GLORYA support.');
+      return;
+    }
     if (!validateIndianAddress()) return;
 
-    if (paymentMethod === 'PhonePe') {
-      setPhonePeOpen(true);
+    if (paymentMethod === 'Razorpay') {
+      void initiateRazorpayPayment();
     } else {
-      finalizeOrder('COD');
+      finalizeCodOrder();
     }
   };
 
@@ -291,7 +515,7 @@ export function CartDrawer({
             <div className="lg:hidden px-3.5 py-2 bg-[#D8C3A5] border-b border-[#171717] flex items-center justify-center flex-wrap gap-x-2 gap-y-0.5 text-[10px] font-sans font-semibold tracking-[0.04em] text-[#171717] shrink-0">
               <span>100% Hand-Poured</span>
               <span aria-hidden="true" className="text-[#064E3B]">·</span>
-              <span className="text-[#064E3B]">PhonePe &amp; COD Available</span>
+              <span className="text-[#064E3B]">Razorpay &amp; COD Available</span>
               <span aria-hidden="true" className="text-[#064E3B]">·</span>
               <span>Safe Pan-India Delivery</span>
             </div>
@@ -305,11 +529,12 @@ export function CartDrawer({
                   <p className="text-xs text-[#171717]">
                     {qualifiesFreeShipping ? (
                       <span className="text-[#064E3B] font-semibold">
-                        Complimentary Pan-India courier delivery unlocked.
+                        Complimentary Pan-India courier delivery unlocked on all payment modes.
                       </span>
                     ) : (
                       <span>
-                        Add <strong className="tabular-nums">{formatINR(remainingForFreeShipping)}</strong> more for complimentary Pan-India shipping.
+                        <strong className="text-[#064E3B]">Free shipping on Prepaid (Razorpay)</strong> · Add{' '}
+                        <strong className="tabular-nums">{formatINR(remainingForFreeShipping)}</strong> for free COD shipping.
                       </span>
                     )}
                   </p>
@@ -334,7 +559,7 @@ export function CartDrawer({
                       Your bag is empty
                     </p>
                     <p className="mt-2 font-sans font-light text-sm text-[#171717] max-w-[260px]">
-                      Explore 20 handcrafted Indian luxury candles starting at ₹1,199.
+                      Explore handcrafted festive candles starting at ₹299 with 30% OFF sitewide.
                     </p>
                     <button
                       type="button"
@@ -426,19 +651,63 @@ export function CartDrawer({
                               </button>
                             </div>
 
-                            <span className="text-sm font-medium text-[#171717] tabular-nums">
-                              {formatINR(candle.price * quantity)}
-                            </span>
+                            <div className="text-right">
+                              {candle.originalPrice && candle.originalPrice > candle.price && (
+                                <span className="block text-[11px] text-[#171717]/60 line-through tabular-nums">
+                                  {formatINR(candle.originalPrice * quantity)}
+                                </span>
+                              )}
+                              <span className="text-sm font-semibold text-[#171717] tabular-nums">
+                                {formatINR(candle.price * quantity)}
+                              </span>
+                            </div>
                           </div>
                         </div>
                       </li>
                     ))}
                   </ul>
                 )}
+
+                {/* Optional Complimentary Holiday Gift Note */}
+                {items.length > 0 && (
+                  <div className="mt-6 pt-5 border-t border-[#171717]">
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <label
+                        htmlFor="holiday-gift-note"
+                        className="font-sans text-[11px] font-semibold tracking-[0.1em] text-[#064E3B] uppercase"
+                      >
+                        Free Holiday Gift Note (Optional)
+                      </label>
+                      <span className="font-sans text-[10px] text-[#171717]">
+                        Handwritten card included
+                      </span>
+                    </div>
+                    <textarea
+                      id="holiday-gift-note"
+                      rows={2}
+                      maxLength={220}
+                      value={giftNote}
+                      onChange={(e) => setGiftNote(e.target.value)}
+                      placeholder="Warm wishes for a joyful Christmas & winter season..."
+                      className="w-full px-3 py-2.5 text-xs bg-[#FFFFFF] border border-[#171717] text-[#171717] placeholder:text-[#171717]/50 focus:border-[#064E3B] focus:outline-none resize-none"
+                    />
+                  </div>
+                )}
               </div>
 
               {items.length > 0 && (
                 <div className="p-5 sm:p-6 bg-[#D8C3A5] border-t border-[#171717] space-y-4 shrink-0">
+                  {totalSavings > 0 && (
+                    <div className="px-3.5 py-2.5 bg-[#FFFFFF] border border-[#171717] flex items-center justify-between gap-2 text-xs">
+                      <span className="font-sans font-semibold tracking-[0.06em] text-[#064E3B] uppercase">
+                        Holiday Savings Applied
+                      </span>
+                      <span className="font-sans font-semibold text-[#064E3B] tabular-nums">
+                        You saved {formatINR(totalSavings)} ({savingsPercent}% OFF)
+                      </span>
+                    </div>
+                  )}
+
                   <div className="space-y-2 text-sm text-[#171717]">
                     <div className="flex justify-between">
                       <span>Subtotal (Incl. 18% GST)</span>
@@ -446,13 +715,15 @@ export function CartDrawer({
                     </div>
                     <div className="flex justify-between">
                       <span>Pan-India Shipping</span>
-                      <span className="tabular-nums">
-                        {shippingFee === 0 ? 'Complimentary' : formatINR(shippingFee)}
+                      <span className="tabular-nums text-right">
+                        {qualifiesFreeShipping
+                          ? 'Complimentary'
+                          : 'Free on Prepaid · ₹150 COD'}
                       </span>
                     </div>
                     <div className="pt-2.5 border-t border-[#171717] flex justify-between font-semibold">
-                      <span>Total</span>
-                      <span className="tabular-nums">{formatINR(grandTotal)}</span>
+                      <span>Estimated Total</span>
+                      <span className="tabular-nums">{formatINR(subtotal)}</span>
                     </div>
                   </div>
 
@@ -472,19 +743,45 @@ export function CartDrawer({
           {step === 'checkout' && (
             <form onSubmit={handleCheckoutSubmit} className="flex-1 flex flex-col overflow-hidden">
               <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-5 space-y-4">
-                <div className="p-4 bg-[#D8C3A5] border border-[#171717] flex items-center justify-between text-xs text-[#171717]">
-                  <span>
-                    {totalCount} handcrafted {totalCount === 1 ? 'candle' : 'candles'}
-                  </span>
-                  <span className="font-semibold tabular-nums">Total {formatINR(grandTotal)}</span>
+                <div className="p-4 bg-[#D8C3A5] border border-[#171717] space-y-1.5 text-xs text-[#171717]">
+                  <div className="flex items-center justify-between">
+                    <span>
+                      {totalCount} handcrafted {totalCount === 1 ? 'candle' : 'candles'} ·{' '}
+                      {shippingFee === 0 ? 'Free Shipping' : `+ ${formatINR(shippingFee)} COD`}
+                    </span>
+                    <span className="font-semibold tabular-nums">Total {formatINR(grandTotal)}</span>
+                  </div>
+                  {totalSavings > 0 && (
+                    <p className="font-semibold text-[#064E3B] tabular-nums">
+                      You saved {formatINR(totalSavings)} ({savingsPercent}% OFF)
+                    </p>
+                  )}
+                  {giftNote.trim() && (
+                    <p className="pt-1.5 border-t border-[#171717]/30 italic text-[#171717]">
+                      Gift Note: &ldquo;{giftNote.trim()}&rdquo;
+                    </p>
+                  )}
                 </div>
 
                 {formError && (
                   <div
                     role="alert"
-                    className="p-3.5 bg-[#D8C3A5] border border-[#171717] text-xs font-medium text-[#171717]"
+                    className="p-3.5 bg-[#D8C3A5] border border-[#171717] text-xs font-medium text-[#171717] space-y-2"
                   >
-                    {formError}
+                    <p className="flex items-start gap-2">
+                      <AlertCircle className="w-4 h-4 text-[#064E3B] shrink-0 mt-0.5" strokeWidth={1.6} />
+                      <span>{formError}</span>
+                    </p>
+                    {paymentRetryAvailable && paymentMethod === 'Razorpay' && (
+                      <button
+                        type="button"
+                        onClick={() => void initiateRazorpayPayment()}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#064E3B] text-[#FFFFFF] text-[11px] font-semibold tracking-[0.08em] uppercase cursor-pointer hover:bg-[#171717]"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.6} />
+                        <span>Retry Razorpay Payment</span>
+                      </button>
+                    )}
                   </div>
                 )}
 
@@ -610,74 +907,130 @@ export function CartDrawer({
                   </select>
                 </div>
 
-                {/* Payment Method Selector: PhonePe vs COD */}
-                <div className="pt-2">
-                  <p className="text-xs font-semibold tracking-[0.08em] text-[#064E3B] mb-2">
+                {/* Payment Method Selector: Razorpay Online vs COD */}
+                <div className="pt-2 space-y-3">
+                  <p className="text-xs font-semibold tracking-[0.08em] text-[#064E3B]">
                     PAYMENT METHOD
                   </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setPaymentMethod('PhonePe')}
-                      aria-pressed={paymentMethod === 'PhonePe'}
-                      className={`min-h-[62px] lg:min-h-[54px] p-3.5 lg:p-3 text-left border cursor-pointer transition-colors ${
-                        paymentMethod === 'PhonePe'
-                          ? 'bg-[#064E3B] border-[#064E3B] text-[#FFFFFF]'
-                          : 'bg-[#FFFFFF] border-[#171717] text-[#171717] hover:bg-[#D8C3A5]'
-                      }`}
-                    >
-                      <span className="flex items-center gap-1.5 text-xs font-semibold tracking-[0.06em]">
-                        <ShieldCheck className="w-4 h-4 lg:w-3.5 lg:h-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-                        <span>PHONEPE UPI / QR</span>
-                      </span>
-                      <span
-                        className={`block mt-1 text-[11px] ${
-                          paymentMethod === 'PhonePe' ? 'text-[#D8C3A5]' : 'text-[#171717]'
+                  <div className="grid grid-cols-1 gap-2.5">
+                    {onlinePaymentEnabled && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPaymentMethod('Razorpay');
+                          setFormError('');
+                        }}
+                        aria-pressed={paymentMethod === 'Razorpay'}
+                        className={`min-h-[64px] p-3.5 text-left border cursor-pointer transition-colors ${
+                          paymentMethod === 'Razorpay'
+                            ? 'bg-[#064E3B] border-[#064E3B] text-[#FFFFFF]'
+                            : 'bg-[#FFFFFF] border-[#171717] text-[#171717] hover:bg-[#D8C3A5]'
                         }`}
                       >
-                        Instant verified payment
-                      </span>
-                    </button>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="flex items-center gap-1.5 text-xs font-semibold tracking-[0.06em]">
+                            <ShieldCheck className="w-4 h-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+                            <span>PAY ONLINE VIA RAZORPAY</span>
+                          </span>
+                          <span
+                            className={`text-[10px] font-semibold tracking-[0.08em] uppercase px-2 py-0.5 border ${
+                              paymentMethod === 'Razorpay'
+                                ? 'border-[#D8C3A5] text-[#D8C3A5]'
+                                : 'border-[#064E3B] text-[#064E3B]'
+                            }`}
+                          >
+                            Free Shipping
+                          </span>
+                        </div>
+                        <span
+                          className={`block mt-1 text-[11px] ${
+                            paymentMethod === 'Razorpay' ? 'text-[#D8C3A5]' : 'text-[#171717]'
+                          }`}
+                        >
+                          UPI, Credit/Debit Cards, NetBanking &amp; Wallets · Verified Secure Checkout
+                        </span>
+                      </button>
+                    )}
 
-                    <button
-                      type="button"
-                      onClick={() => setPaymentMethod('COD')}
-                      aria-pressed={paymentMethod === 'COD'}
-                      className={`min-h-[62px] lg:min-h-[54px] p-3.5 lg:p-3 text-left border cursor-pointer transition-colors ${
-                        paymentMethod === 'COD'
-                          ? 'bg-[#064E3B] border-[#064E3B] text-[#FFFFFF]'
-                          : 'bg-[#FFFFFF] border-[#171717] text-[#171717] hover:bg-[#D8C3A5]'
-                      }`}
-                    >
-                      <span className="block text-xs font-semibold tracking-[0.06em]">
-                        CASH ON DELIVERY (COD)
-                      </span>
-                      <span
-                        className={`block mt-1 text-[11px] ${
-                          paymentMethod === 'COD' ? 'text-[#D8C3A5]' : 'text-[#171717]'
+                    {codPaymentEnabled && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPaymentMethod('COD');
+                          setFormError('');
+                        }}
+                        aria-pressed={paymentMethod === 'COD'}
+                        className={`min-h-[58px] p-3.5 text-left border cursor-pointer transition-colors ${
+                          paymentMethod === 'COD'
+                            ? 'bg-[#064E3B] border-[#064E3B] text-[#FFFFFF]'
+                            : 'bg-[#FFFFFF] border-[#171717] text-[#171717] hover:bg-[#D8C3A5]'
                         }`}
                       >
-                        Pay on doorstep arrival
-                      </span>
-                    </button>
+                        <span className="block text-xs font-semibold tracking-[0.06em]">
+                          CASH ON DELIVERY (COD)
+                        </span>
+                        <span
+                          className={`block mt-1 text-[11px] ${
+                            paymentMethod === 'COD' ? 'text-[#D8C3A5]' : 'text-[#171717]'
+                          }`}
+                        >
+                          Pay on doorstep arrival{qualifiesFreeShipping ? ' · Complimentary shipping' : ` · +${formatINR(STANDARD_SHIPPING_FEE_INR)} COD fee`}
+                        </span>
+                      </button>
+                    )}
                   </div>
+
+                  {/* Graceful Unconfigured Razorpay Setup Banner */}
+                  {paymentMethod === 'Razorpay' && razorpayStatus && !razorpayStatus.configured && (
+                    <div className="p-3.5 bg-[#D8C3A5] border border-[#171717] text-xs space-y-1.5 text-[#171717]">
+                      <p className="font-semibold text-[#064E3B] uppercase tracking-[0.08em] text-[11px]">
+                        Razorpay Setup Required
+                      </p>
+                      <p className="leading-relaxed">
+                        Online payments require server environment variables{' '}
+                        <code className="font-semibold">RAZORPAY_KEY_ID</code>,{' '}
+                        <code className="font-semibold">RAZORPAY_KEY_SECRET</code>, and{' '}
+                        <code className="font-semibold">RAZORPAY_WEBHOOK_SECRET</code> to be configured.
+                        {codPaymentEnabled
+                          ? ' You may switch to Cash on Delivery (COD) right now to complete your order.'
+                          : ''}
+                      </p>
+                    </div>
+                  )}
                 </div>
               </div>
 
               {/* Sticky Bottom Place Order CTA */}
-              <div className="sticky bottom-0 p-4 sm:p-6 bg-[#D8C3A5] border-t border-[#171717] shrink-0">
+              <div className="sticky bottom-0 px-4 pt-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] lg:p-6 bg-[#D8C3A5] border-t border-[#171717] shrink-0">
                 <button
                   type="submit"
-                  className="w-full min-h-[48px] px-6 bg-[#064E3B] border border-[#064E3B] text-[#FFFFFF] text-xs font-semibold tracking-[0.1em] uppercase cursor-pointer hover:bg-[#171717] hover:border-[#171717] transition-colors tabular-nums"
+                  disabled={paymentBusy !== 'idle'}
+                  className="w-full min-h-[48px] px-4 lg:px-6 bg-[#064E3B] border border-[#064E3B] text-[#FFFFFF] text-xs font-semibold tracking-[0.08em] lg:tracking-[0.1em] uppercase cursor-pointer hover:bg-[#171717] hover:border-[#171717] disabled:opacity-70 transition-colors tabular-nums inline-flex items-center justify-center gap-2"
                 >
-                  <span className="lg:hidden">
-                    Place Order — {formatINR(grandTotal)}
-                  </span>
-                  <span className="hidden lg:inline">
-                    {paymentMethod === 'PhonePe'
-                      ? `PAY VIA PHONEPE · ${formatINR(grandTotal)}`
-                      : `PLACE COD ORDER · ${formatINR(grandTotal)}`}
-                  </span>
+                  {paymentBusy !== 'idle' ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
+                      <span>
+                        {paymentBusy === 'creating'
+                          ? 'Creating Secure Razorpay Order...'
+                          : 'Verifying Payment Signature...'}
+                      </span>
+                    </>
+                  ) : paymentMethod === 'Razorpay' ? (
+                    <>
+                      <span className="lg:hidden">PAY NOW — {formatINR(grandTotal)}</span>
+                      <span className="hidden lg:inline">
+                        PAY NOW WITH RAZORPAY · {formatINR(grandTotal)}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="lg:hidden">PLACE ORDER — {formatINR(grandTotal)}</span>
+                      <span className="hidden lg:inline">
+                        PLACE COD ORDER · {formatINR(grandTotal)}
+                      </span>
+                    </>
+                  )}
                 </button>
               </div>
             </form>
@@ -709,14 +1062,28 @@ export function CartDrawer({
                   <div className="flex justify-between gap-4">
                     <dt>Payment Mode</dt>
                     <dd className="font-semibold text-[#064E3B]">
-                      {confirmedOrder.paymentMethod === 'PhonePe'
+                      {confirmedOrder.paymentMethod === 'Razorpay'
+                        ? `Paid via Razorpay (${confirmedOrder.paymentStatus})`
+                        : confirmedOrder.paymentMethod === 'PhonePe'
                         ? 'Paid via PhonePe'
                         : 'Cash on Delivery (COD Pending)'}
                     </dd>
                   </div>
-                  {confirmedOrder.transactionId && (
+                  {confirmedOrder.razorpayPaymentId && (
                     <div className="flex justify-between gap-4">
-                      <dt>PhonePe Txn ID</dt>
+                      <dt>Razorpay Payment ID</dt>
+                      <dd className="font-medium tabular-nums">{confirmedOrder.razorpayPaymentId}</dd>
+                    </div>
+                  )}
+                  {confirmedOrder.razorpayOrderId && (
+                    <div className="flex justify-between gap-4">
+                      <dt>Razorpay Order ID</dt>
+                      <dd className="font-medium tabular-nums">{confirmedOrder.razorpayOrderId}</dd>
+                    </div>
+                  )}
+                  {!confirmedOrder.razorpayPaymentId && confirmedOrder.transactionId && (
+                    <div className="flex justify-between gap-4">
+                      <dt>Transaction ID</dt>
                       <dd className="font-medium tabular-nums">{confirmedOrder.transactionId}</dd>
                     </div>
                   )}
@@ -727,6 +1094,14 @@ export function CartDrawer({
                       {confirmedOrder.shipping.pinCode}
                     </dd>
                   </div>
+                  {confirmedOrder.giftNote && (
+                    <div className="flex justify-between gap-4">
+                      <dt className="shrink-0">Holiday Gift Note</dt>
+                      <dd className="text-right italic">
+                        &ldquo;{confirmedOrder.giftNote}&rdquo;
+                      </dd>
+                    </div>
+                  )}
                   <div className="pt-3 border-t border-[#171717] flex justify-between text-sm font-semibold">
                     <dt>Grand Total (Incl. GST)</dt>
                     <dd className="tabular-nums">{formatINR(confirmedOrder.grandTotal)}</dd>
@@ -795,15 +1170,6 @@ export function CartDrawer({
           )}
         </div>
       </div>
-
-      {/* PhonePe Simulated Payment Gateway Modal */}
-      <PhonePeModal
-        isOpen={phonePeOpen}
-        amount={grandTotal}
-        customerName={fullName.trim() || 'GLORYA Client'}
-        onCancel={() => setPhonePeOpen(false)}
-        onSuccess={(txnId) => finalizeOrder('PhonePe', txnId)}
-      />
     </>
   );
 }

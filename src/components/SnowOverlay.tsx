@@ -13,29 +13,28 @@ interface Flake {
 
 function createFlake(width: number, height: number, randomY: boolean, isForeground: boolean): Flake {
   const diameter = isForeground
-    ? 4.0 + Math.random() * 2.0
-    : 2.5 + Math.random() * 1.5;
+    ? 3.4 + Math.random() * 1.8
+    : 2.0 + Math.random() * 1.4;
 
   return {
     x: Math.random() * width,
-    y: randomY ? Math.random() * height : -10 - Math.random() * 40,
+    y: randomY ? Math.random() * height : -12 - Math.random() * 40,
     radius: diameter / 2,
     speedY: isForeground
-      ? 2.8 + Math.random() * 1.4
-      : 1.8 + Math.random() * 1.1,
-    driftX: 0.25 + Math.random() * 0.35,
-    swaySpeed: 0.015 + Math.random() * 0.018,
+      ? 0.55 + Math.random() * 0.4
+      : 0.3 + Math.random() * 0.3,
+    driftX: 0.18 + Math.random() * 0.24,
+    swaySpeed: 0.008 + Math.random() * 0.01,
     phase: Math.random() * Math.PI * 2,
     opacity: isForeground
-      ? 0.75 + Math.random() * 0.25
-      : 0.45 + Math.random() * 0.25,
+      ? 0.72 + Math.random() * 0.23
+      : 0.4 + Math.random() * 0.25,
   };
 }
 
 /**
- * Always-on High-Visibility Falling Snow Overlay (<canvas>, pointer-events: none, z-index: 45)
- * Crisp pure-white (#FFFFFF) snowflakes with subtle soft halo so flakes read clearly
- * over both light ivory/beige surfaces and dark headers/photography—with zero UI toggle clutter.
+ * Always-on Slow Festive Snowfall Overlay (<canvas>, pointer-events: none, z-index: 45)
+ * Gentle pure-white (#FFFFFF) snowflakes drifting slowly for a warm Christmas ambiance.
  */
 export function SnowOverlay() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -51,7 +50,7 @@ export function SnowOverlay() {
     let height = window.innerHeight;
     let dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-    const getTargetCount = (w: number) => (w < 640 ? 85 : 145);
+    const getTargetCount = (w: number) => (w < 640 ? 55 : 95);
 
     const buildFlakes = (w: number, h: number): Flake[] => {
       const count = getTargetCount(w);

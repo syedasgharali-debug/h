@@ -222,7 +222,7 @@ export function ShopAllPage({
       </section>
 
       {/* Mobile-Only (< lg) Sticky Compact Search + Horizontal Scrollable Collection Pills */}
-      <div className="lg:hidden sticky top-[76px] z-30 bg-[#FFFFFF] border-b border-[#171717] px-3 py-2.5 space-y-2">
+      <div className="lg:hidden sticky top-[69px] sm:top-[75px] z-30 bg-[#FFFFFF] border-b border-[#171717] px-3 py-2.5 space-y-2">
         <div className="flex items-center gap-2">
           <div className="relative flex-1 min-w-0">
             <Search
@@ -888,8 +888,44 @@ export function CollectionPage({
         </div>
       </section>
 
+      {/* Mobile-Only (< lg) Sticky Horizontal Scrollable Collection Quick-Switcher */}
+      <div className="lg:hidden sticky top-[69px] sm:top-[75px] z-30 bg-[#FFFFFF] border-b border-[#171717] px-3 py-2">
+        <div
+          role="region"
+          aria-label="Switch collection"
+          className="flex overflow-x-auto no-scrollbar gap-2"
+        >
+          <button
+            type="button"
+            onClick={onNavigateShop}
+            className="shrink-0 min-h-[32px] px-3 bg-[#D8C3A5] border border-[#171717] text-[#171717] font-sans text-[11px] font-semibold whitespace-nowrap cursor-pointer"
+          >
+            All ({candles.length})
+          </button>
+          {CORE_COLLECTIONS.map((colSlug) => {
+            const colMeta = COLLECTION_META_MAP[colSlug];
+            const isCurrent = colSlug === slug;
+            return (
+              <button
+                key={`m-col-${colSlug}`}
+                type="button"
+                onClick={() => onNavigateCollection(colSlug)}
+                aria-current={isCurrent ? 'page' : undefined}
+                className={`shrink-0 min-h-[32px] px-3 border font-sans text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                  isCurrent
+                    ? 'bg-[#064E3B] border-[#064E3B] text-[#FFFFFF]'
+                    : 'bg-[#FFFFFF] border-[#171717] text-[#171717]'
+                }`}
+              >
+                {colMeta.title}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Collection Filters, Sort & Product Grid */}
-      <section className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-8 sm:py-12">
+      <section className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-10 py-6 sm:py-10 lg:py-12">
         <div className="bg-[#FFFFFF] border border-[#171717] p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <p className="font-sans text-xs font-semibold text-[#171717] tabular-nums">
             Showing {filteredItems.length} of {collectionCandles.length}{' '}
@@ -983,7 +1019,7 @@ export function CollectionPage({
               onClick={onNavigateShop}
               className="text-xs font-semibold tracking-[0.1em] uppercase text-[#064E3B] hover:text-[#171717] cursor-pointer self-start sm:self-auto"
             >
-              View All 20 Candles →
+              View All {candles.length} Candles →
             </button>
           </div>
 

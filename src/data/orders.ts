@@ -1,21 +1,24 @@
 export type FulfillmentStatus =
-  | 'Placed'
+  | 'Pending'
+  | 'Confirmed'
   | 'Packed'
   | 'Shipped'
-  | 'Out for Delivery'
   | 'Delivered'
   | 'Cancelled';
 
-export type PaymentStatus = 'Paid' | 'COD Pending';
-export type PaymentMethod = 'PhonePe' | 'COD';
+export type PaymentStatus = 'Paid' | 'Pending' | 'Failed' | 'COD Pending';
+export type PaymentMethod = 'Razorpay' | 'COD' | 'PhonePe';
 
 export interface OrderItem {
   candleId: string;
   name: string;
   collection: string;
   unitPrice: number;
+  originalUnitPrice?: number;
   quantity: number;
   netWeight: string;
+  variant?: string;
+  image?: string;
 }
 
 export interface ShippingAddress {
@@ -41,6 +44,11 @@ export interface Order {
   paymentMethod: PaymentMethod;
   paymentStatus: PaymentStatus;
   transactionId?: string;
+  razorpayOrderId?: string;
+  razorpayPaymentId?: string;
+  giftNote?: string;
+  courierName?: string;
+  trackingNumber?: string;
   fulfillmentStatus: FulfillmentStatus;
 }
 
@@ -82,35 +90,53 @@ export const INDIAN_STATES: string[] = [
 ];
 
 export const FULFILLMENT_STATUSES: FulfillmentStatus[] = [
-  'Placed',
+  'Pending',
+  'Confirmed',
   'Packed',
   'Shipped',
-  'Out for Delivery',
   'Delivered',
   'Cancelled',
 ];
 
 export const TRACKING_STAGES: { status: FulfillmentStatus; label: string; caption: string }[] = [
-  { status: 'Placed', label: 'Order Placed', caption: 'Confirmed in atelier queue' },
-  { status: 'Packed', label: 'Hand-Poured & Packed', caption: 'Inspected & archival boxed' },
+  { status: 'Pending', label: 'Order Pending', caption: 'Received by GLORYA studio' },
+  { status: 'Confirmed', label: 'Confirmed', caption: 'Verified & queued for pouring' },
+  { status: 'Packed', label: 'Hand-Poured & Packed', caption: 'Inspected & gift-boxed' },
   { status: 'Shipped', label: 'Shipped', caption: 'Dispatched via priority courier' },
-  { status: 'Out for Delivery', label: 'Out for Delivery', caption: 'Arriving at your address today' },
   { status: 'Delivered', label: 'Delivered', caption: 'Signed & received' },
 ];
 
 export const FREE_SHIPPING_THRESHOLD_INR = 3000;
-export const STANDARD_SHIPPING_FEE_INR = 199;
+export const STANDARD_SHIPPING_FEE_INR = 150;
 
-export const ORDERS_STORAGE_KEY = 'glorya_india_orders_v1';
+export const ORDERS_STORAGE_KEY = 'glorya_india_orders_v2';
 export const CUSTOMERS_STORAGE_KEY = 'glorya_india_customers_v1';
 export const ACTIVE_CUSTOMER_KEY = 'glorya_active_customer_email_v1';
-export const ADMIN_SESSION_KEY = 'glorya_admin_authenticated_v1';
+export const ADMIN_SESSION_KEY = 'glorya_admin_authenticated_v2';
+
+export function normalizeFulfillmentStatus(raw: string): FulfillmentStatus {
+  switch (raw) {
+    case 'Pending':
+    case 'Confirmed':
+    case 'Packed':
+    case 'Shipped':
+    case 'Delivered':
+    case 'Cancelled':
+      return raw;
+    case 'Placed':
+      return 'Pending';
+    case 'Out for Delivery':
+      return 'Shipped';
+    default:
+      return 'Pending';
+  }
+}
 
 export const SEEDED_ORDERS: Order[] = [
   {
-    id: 'GLR-IN-8421',
-    invoiceNumber: 'INV-GLR-2026-0841',
-    createdAt: '2026-12-01T10:15:00.000Z',
+    id: 'GLR-1042',
+    invoiceNumber: 'INV-GLR-2026-1042',
+    createdAt: '2026-12-12T11:25:00.000Z',
     customerEmail: 'ananya.mehta@example.in',
     shipping: {
       fullName: 'Ananya Mehta',
@@ -123,34 +149,43 @@ export const SEEDED_ORDERS: Order[] = [
     },
     items: [
       {
-        candleId: 'glorya-01',
-        name: 'Winter Wonderland Candle',
-        collection: 'Winter',
-        unitPrice: 2850,
-        quantity: 2,
-        netWeight: '280g / 9.8 oz',
+        candleId: 'glorya-15',
+        name: 'Merry Christmas Wooden Dough Bowl Candle',
+        collection: 'Festive Collection',
+        unitPrice: 999,
+        originalUnitPrice: 1429,
+        quantity: 1,
+        netWeight: '500 g (17.6 oz)',
+        image: '/assets/aistudio/Gemini_Generated_Image_ohg1yaohg1yaohg1__1__d7caac5c.jpeg',
       },
       {
         candleId: 'glorya-11',
-        name: 'Fluted Sandalwood & Cashmere',
-        collection: 'Woody & Amber',
-        unitPrice: 3150,
-        quantity: 1,
-        netWeight: '285g / 10.0 oz',
+        name: 'Spiced Citrus & Wood Bowl Gift Candle',
+        collection: 'Festive Collection',
+        unitPrice: 499,
+        originalUnitPrice: 713,
+        quantity: 2,
+        netWeight: '160 g (5.6 oz)',
+        image: '/assets/aistudio/Gemini_Generated_Image_qef85iqef85iqef8__2__aeccc0d5.jpeg',
       },
     ],
-    subtotal: 8850,
+    subtotal: 1997,
     shippingFee: 0,
-    grandTotal: 8850,
-    paymentMethod: 'PhonePe',
+    grandTotal: 1997,
+    paymentMethod: 'Razorpay',
     paymentStatus: 'Paid',
-    transactionId: 'TXN_PP_9284710542',
+    razorpayOrderId: 'order_P9kGLR1042Anan',
+    razorpayPaymentId: 'pay_P9kGLR92847105',
+    transactionId: 'pay_P9kGLR92847105',
+    giftNote: 'Wishing you warmth and joy this Christmas — Love, Ananya',
+    courierName: 'BlueDart Express',
+    trackingNumber: 'BD784920145IN',
     fulfillmentStatus: 'Shipped',
   },
   {
-    id: 'GLR-IN-8422',
-    invoiceNumber: 'INV-GLR-2026-0842',
-    createdAt: '2026-12-02T14:40:00.000Z',
+    id: 'GLR-1041',
+    invoiceNumber: 'INV-GLR-2026-1041',
+    createdAt: '2026-12-11T16:10:00.000Z',
     customerEmail: 'kabir.nair@example.in',
     shipping: {
       fullName: 'Kabir Nair',
@@ -163,25 +198,37 @@ export const SEEDED_ORDERS: Order[] = [
     },
     items: [
       {
-        candleId: 'glorya-13',
-        name: 'Cashmere Oud Reserve',
-        collection: 'Woody & Amber',
-        unitPrice: 4999,
+        candleId: 'glorya-06',
+        name: 'The Lotus Sanctuary Bowl Candle',
+        collection: 'Sculptural Collection',
+        unitPrice: 699,
+        originalUnitPrice: 999,
         quantity: 1,
-        netWeight: '330g / 11.6 oz',
+        netWeight: '380 g',
+        image: '/assets/aistudio/Gemini_Generated_Image_uga0snuga0snuga0__2__aed7a052.jpeg',
+      },
+      {
+        candleId: 'glorya-08',
+        name: 'Ice Coffee Latte Candle',
+        collection: 'Sculptural Collection',
+        unitPrice: 699,
+        originalUnitPrice: 999,
+        quantity: 1,
+        netWeight: '220 g',
+        image: '/assets/aistudio/Gemini_Generated_Image_e8jniwe8jniwe8jn__3__6b215c83.jpeg',
       },
     ],
-    subtotal: 4999,
-    shippingFee: 0,
-    grandTotal: 4999,
+    subtotal: 1398,
+    shippingFee: 150,
+    grandTotal: 1548,
     paymentMethod: 'COD',
     paymentStatus: 'COD Pending',
     fulfillmentStatus: 'Packed',
   },
   {
-    id: 'GLR-IN-8423',
-    invoiceNumber: 'INV-GLR-2026-0843',
-    createdAt: '2026-12-03T18:20:00.000Z',
+    id: 'GLR-1040',
+    invoiceNumber: 'INV-GLR-2026-1040',
+    createdAt: '2026-12-10T09:45:00.000Z',
     customerEmail: 'meera.kapoor@example.in',
     shipping: {
       fullName: 'Meera Kapoor',
@@ -194,29 +241,75 @@ export const SEEDED_ORDERS: Order[] = [
     },
     items: [
       {
-        candleId: 'glorya-02',
-        name: 'Snow Village Ceramic Candle',
-        collection: 'Winter',
-        unitPrice: 2299,
-        quantity: 1,
-        netWeight: '210g / 7.4 oz',
+        candleId: 'glorya-07',
+        name: 'The Royal Mithai Platter Candle',
+        collection: 'Festive Gift Collection',
+        unitPrice: 499,
+        originalUnitPrice: 713,
+        quantity: 2,
+        netWeight: '310 g',
+        image: '/assets/aistudio/Gemini_Generated_Image_s5ra7ks5ra7ks5ra_67b236b5.jpeg',
       },
       {
-        candleId: 'glorya-18',
-        name: 'Amalfi Citron & Verbena',
-        collection: 'Floral & Citrus',
-        unitPrice: 1299,
-        quantity: 1,
-        netWeight: '215g / 7.6 oz',
+        candleId: 'glorya-01',
+        name: 'Mini Bubble Candle Set of 4',
+        collection: 'Festive Collection',
+        unitPrice: 299,
+        originalUnitPrice: 429,
+        quantity: 2,
+        netWeight: '160 g (Set of 4)',
+        variant: 'Lavender',
+        image: '/assets/aistudio/WhatsApp_Image_2026-12-05_at_13.59.19_cdbd1a15.jpeg',
       },
     ],
-    subtotal: 3598,
+    subtotal: 1596,
     shippingFee: 0,
-    grandTotal: 3598,
-    paymentMethod: 'PhonePe',
+    grandTotal: 1596,
+    paymentMethod: 'Razorpay',
     paymentStatus: 'Paid',
-    transactionId: 'TXN_PP_7741029384',
+    razorpayOrderId: 'order_P9kGLR1040Meer',
+    razorpayPaymentId: 'pay_P9kGLR77410293',
+    transactionId: 'pay_P9kGLR77410293',
+    courierName: 'Delhivery Surface',
+    trackingNumber: 'DLV9920148332',
     fulfillmentStatus: 'Delivered',
+  },
+  {
+    id: 'GLR-1043',
+    invoiceNumber: 'INV-GLR-2026-1043',
+    createdAt: '2026-12-13T07:30:00.000Z',
+    customerEmail: 'rohan.verma@example.in',
+    shipping: {
+      fullName: 'Rohan Verma',
+      mobile: '9425201188',
+      email: 'rohan.verma@example.in',
+      street: 'Plot 18, Shankar Nagar Main Road',
+      city: 'Raipur',
+      state: 'Chhattisgarh',
+      pinCode: '492007',
+    },
+    items: [
+      {
+        candleId: 'glorya-12',
+        name: 'Crimson Holly & Bell Bubble Cube Candle',
+        collection: 'Festive Collection',
+        unitPrice: 399,
+        originalUnitPrice: 570,
+        quantity: 3,
+        netWeight: '160 g (5.6 oz)',
+        image: '/assets/aistudio/Gemini_Generated_Image_q7wf00q7wf00q7wf_9c228157.jpeg',
+      },
+    ],
+    subtotal: 1197,
+    shippingFee: 0,
+    grandTotal: 1197,
+    paymentMethod: 'Razorpay',
+    paymentStatus: 'Paid',
+    razorpayOrderId: 'order_P9kGLR1043Roha',
+    razorpayPaymentId: 'pay_P9kGLR61904412',
+    transactionId: 'pay_P9kGLR61904412',
+    giftNote: 'Secret Santa gift for the Raipur design team!',
+    fulfillmentStatus: 'Confirmed',
   },
 ];
 
@@ -243,7 +336,10 @@ export function loadOrders(): Order[] {
       window.localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(SEEDED_ORDERS));
       return SEEDED_ORDERS;
     }
-    return parsed;
+    return parsed.map((o) => ({
+      ...o,
+      fulfillmentStatus: normalizeFulfillmentStatus(o.fulfillmentStatus),
+    }));
   } catch {
     return SEEDED_ORDERS;
   }
@@ -295,12 +391,44 @@ export function calculateGstBreakdown(inclusiveSubtotal: number): {
   return { taxableValue, cgst, sgst, totalTax };
 }
 
+export function calculateOrderSavings(order: Order): {
+  compareAtSubtotal: number;
+  discountSavings: number;
+  discountPercent: number;
+} {
+  const compareAtSubtotal = order.items.reduce((sum, item) => {
+    const mrp =
+      item.originalUnitPrice && item.originalUnitPrice > item.unitPrice
+        ? item.originalUnitPrice
+        : item.unitPrice;
+    return sum + mrp * item.quantity;
+  }, 0);
+  const discountSavings = Math.max(0, compareAtSubtotal - order.subtotal);
+  const discountPercent =
+    compareAtSubtotal > 0 ? Math.round((discountSavings / compareAtSubtotal) * 100) : 0;
+  return { compareAtSubtotal, discountSavings, discountPercent };
+}
+
 export function formatOrderDate(iso: string): string {
   try {
     return new Date(iso).toLocaleDateString('en-IN', {
       day: '2-digit',
       month: 'short',
       year: 'numeric',
+    });
+  } catch {
+    return iso;
+  }
+}
+
+export function formatOrderDateTime(iso: string): string {
+  try {
+    return new Date(iso).toLocaleString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
     });
   } catch {
     return iso;

@@ -155,7 +155,7 @@ export function routeToUrl(route: AppRoute): string {
     case 'policy':
       return `/policies/${route.slug}`;
     case 'admin':
-      return '/#admin';
+      return '/admin';
     case 'not-found':
       return route.attemptedPath || '/404';
   }
@@ -164,12 +164,7 @@ export function routeToUrl(route: AppRoute): string {
 export function navigateToRoute(route: AppRoute): void {
   const targetUrl = routeToUrl(route);
   try {
-    if (route.view === 'admin') {
-      window.history.pushState({}, '', '/');
-      window.location.hash = '#admin';
-    } else {
-      window.history.pushState({}, '', targetUrl);
-    }
+    window.history.pushState({}, '', targetUrl);
   } catch {
     // Graceful hash fallback for restricted sandbox environments
     window.location.hash = route.view === 'admin' ? '#admin' : `#${targetUrl}`;
@@ -286,9 +281,9 @@ export function getRouteSeoMeta(
     }
     case 'admin':
       return {
-        title: 'Admin Operations — GLORYA',
-        description: 'GLORYA internal administration console.',
-        canonicalPath: '/#admin',
+        title: 'Store Admin — GLORYA',
+        description: 'GLORYA protected store administration console.',
+        canonicalPath: '/admin',
       };
     case 'not-found':
       return {

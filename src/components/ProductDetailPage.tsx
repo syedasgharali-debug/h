@@ -35,6 +35,10 @@ export function ProductDetailPage({
   const available = 'available' in candle ? candle.available : true;
   const originalPrice = 'originalPrice' in candle ? candle.originalPrice : undefined;
   const hasSale = typeof originalPrice === 'number' && originalPrice > candle.price;
+  const discountPct =
+    hasSale && originalPrice
+      ? Math.round(((originalPrice - candle.price) / originalPrice) * 100)
+      : 0;
 
   // Dynamic Schema.org Product JSON-LD for SEO rich snippets
   useEffect(() => {
@@ -306,28 +310,33 @@ export function ProductDetailPage({
         </div>
 
         {/* 2. Above-the-Fold Title, Collection Badge, ₹ Price & Variant Pills */}
-        <div className="bg-[#FFFFFF] border-b border-[#171717] px-4 py-3.5 space-y-2.5">
+        <div className="bg-[#FFFFFF] border-b border-[#171717] px-3.5 py-3 space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-block px-2 py-0.5 bg-[#D8C3A5] border border-[#171717] font-sans text-[10px] font-semibold tracking-[0.1em] text-[#064E3B] uppercase">
+            <span className="inline-block px-2 py-0.5 bg-[#D8C3A5] border border-[#171717] font-sans text-[10px] font-semibold tracking-[0.1em] text-[#064E3B] uppercase truncate">
               {candle.collection}
             </span>
-            <span className="font-sans text-[11px] font-semibold text-[#064E3B]">
+            <span className="font-sans text-[11px] font-semibold text-[#064E3B] shrink-0">
               {available ? 'In Stock · GST Incl.' : 'Out of Stock'}
             </span>
           </div>
 
-          <h1 className="font-serif font-semibold text-[26px] sm:text-3xl leading-[1.12] tracking-tight text-[#171717]">
+          <h1 className="font-serif font-semibold text-[24px] sm:text-3xl leading-[1.12] tracking-tight text-[#171717]">
             {candle.name}
           </h1>
 
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <div className="flex items-baseline gap-2">
-              <span className="font-sans text-2xl font-semibold text-[#171717] tabular-nums">
+            <div className="flex flex-wrap items-baseline gap-1.5">
+              {hasSale && originalPrice && (
+                <span className="font-sans text-xs sm:text-sm text-[#171717]/60 line-through tabular-nums">
+                  {formatINR(originalPrice)}
+                </span>
+              )}
+              <span className="font-sans text-xl sm:text-2xl font-semibold text-[#171717] tabular-nums">
                 {formatINR(candle.price)}
               </span>
-              {hasSale && originalPrice && (
-                <span className="font-sans text-xs text-[#171717]/60 line-through tabular-nums">
-                  {formatINR(originalPrice)}
+              {hasSale && discountPct > 0 && (
+                <span className="font-sans text-[11px] sm:text-xs font-semibold tracking-[0.08em] text-[#064E3B] uppercase tabular-nums">
+                  · {discountPct}% OFF
                 </span>
               )}
             </div>
@@ -343,7 +352,7 @@ export function ProductDetailPage({
                 <span className="font-sans font-semibold tracking-[0.1em] text-[#064E3B] uppercase">
                   Variant
                 </span>
-                <span className="font-sans font-semibold text-[#171717]">
+                <span className="font-sans font-semibold text-[#171717] truncate max-w-[65%]">
                   {selectedFragrance}
                 </span>
               </div>
@@ -381,12 +390,12 @@ export function ProductDetailPage({
           )}
 
           {/* Compact Mobile Trust Line */}
-          <div className="pt-2 border-t border-[#D8C3A5] flex items-center justify-between gap-2 text-[10px] font-sans font-semibold text-[#171717] tracking-[0.04em]">
+          <div className="pt-2 border-t border-[#D8C3A5] flex items-center justify-between gap-1.5 text-[10px] font-sans font-semibold text-[#171717] tracking-[0.03em]">
             <span>100% Hand-Poured</span>
             <span aria-hidden="true">·</span>
-            <span className="text-[#064E3B]">PhonePe &amp; COD</span>
+            <span className="text-[#064E3B]">Razorpay &amp; COD</span>
             <span aria-hidden="true">·</span>
-            <span>Free Ship ₹3k+</span>
+            <span>Free Prepaid Ship</span>
           </div>
         </div>
 
@@ -544,7 +553,7 @@ export function ProductDetailPage({
         </div>
 
         {/* 4. Persistent Sticky Bottom Action Bar on Mobile */}
-        <div className="no-print fixed bottom-0 left-0 right-0 z-50 lg:hidden bg-[#FFFFFF] border-t border-[#171717] px-3 py-2.5">
+        <div className="no-print fixed bottom-0 left-0 right-0 z-50 lg:hidden bg-[#FFFFFF] border-t border-[#171717] px-3 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
           <div className="flex items-center gap-2">
             {/* Compact Quantity Stepper (- 1 +) */}
             <div
@@ -701,13 +710,18 @@ export function ProductDetailPage({
 
             {/* Product Price */}
             <div className="py-4 border-y border-[#171717] flex flex-wrap items-baseline justify-between gap-2">
-              <div className="flex items-baseline gap-2.5">
+              <div className="flex flex-wrap items-baseline gap-2.5">
+                {hasSale && originalPrice && (
+                  <span className="font-sans text-base text-[#171717]/60 line-through tabular-nums">
+                    {formatINR(originalPrice)}
+                  </span>
+                )}
                 <span className="font-sans text-3xl font-semibold text-[#171717] tabular-nums">
                   {formatINR(candle.price)}
                 </span>
-                {hasSale && originalPrice && (
-                  <span className="font-sans text-sm text-[#171717]/60 line-through tabular-nums">
-                    {formatINR(originalPrice)}
+                {hasSale && discountPct > 0 && (
+                  <span className="font-sans text-xs font-semibold tracking-[0.08em] text-[#064E3B] uppercase tabular-nums">
+                    · {discountPct}% OFF
                   </span>
                 )}
               </div>

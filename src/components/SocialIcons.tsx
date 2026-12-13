@@ -24,7 +24,11 @@ export function buildOrderWhatsAppMessage(order: Order): string {
     .join('\n');
 
   const paymentSummary =
-    order.paymentMethod === 'PhonePe'
+    order.paymentMethod === 'Razorpay'
+      ? `Razorpay (${order.paymentStatus}${
+          order.razorpayPaymentId ? ` · Payment ID: ${order.razorpayPaymentId}` : ''
+        })`
+      : order.paymentMethod === 'PhonePe'
       ? `PhonePe UPI (${order.paymentStatus}${order.transactionId ? ` · Txn: ${order.transactionId}` : ''})`
       : `Cash on Delivery (${order.paymentStatus})`;
 

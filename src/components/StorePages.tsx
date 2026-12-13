@@ -48,11 +48,11 @@ export function TrackOrderPage({
   const handleTrackSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setLookupError('');
-    const normalizedId = orderIdInput.trim().toUpperCase();
+    const normalizedId = orderIdInput.trim().toUpperCase().replace(/^#/, '');
     const normalizedContact = contactInput.trim().toLowerCase();
 
     const found = orders.find((order) => {
-      const idMatch = order.id.toUpperCase() === normalizedId;
+      const idMatch = order.id.toUpperCase().replace(/^#/, '') === normalizedId;
       if (!idMatch) return false;
       if (!normalizedContact) return true;
       return (
@@ -64,7 +64,7 @@ export function TrackOrderPage({
     if (!found) {
       setMatchedOrder(null);
       setLookupError(
-        'No matching order found. Please check your Order ID (for example, GLR-IN-8421) and email or 10-digit mobile number.'
+        'No matching order found. Please check your Order ID (for example, GLR-1042) and email or 10-digit mobile number.'
       );
       return;
     }
@@ -134,7 +134,7 @@ export function TrackOrderPage({
                   required
                   value={orderIdInput}
                   onChange={(e) => setOrderIdInput(e.target.value)}
-                  placeholder="GLR-IN-8421"
+                  placeholder="GLR-1042"
                   className="w-full min-h-[46px] px-3.5 text-sm bg-[#FFFFFF] border border-[#171717] text-[#171717] uppercase tabular-nums focus:border-[#064E3B] focus:outline-none"
                 />
               </div>
@@ -244,8 +244,52 @@ export function TrackOrderPage({
                       </li>
                     );
                   })}
-                </ol>
+                  </ol>
               )}
+
+              {(matchedOrder.courierName || matchedOrder.trackingNumber) && (
+                <div className="mt-5 p-4 bg-[#D8C3A5] border border-[#171717] flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <div>
+                    <p className="text-[10px] font-semibold tracking-[0.12em] text-[#064E3B] uppercase">
+                      COURIER &amp; TRACKING DETAILS
+                    </p>
+                    <p className="mt-0.5 font-semibold text-[#171717]">
+                      {matchedOrder.courierName || 'GLORYA Courier Partner'}
+                      {matchedOrder.trackingNumber ? ` · AWB ${matchedOrder.trackingNumber}` : ''}
+                    </p>
+                  </div>
+                  <span className="font-semibold text-[#064E3B] uppercase tracking-[0.08em]">
+                    {matchedOrder.fulfillmentStatus}
+                  </span>
+                </div>
+              )}
+
+              <div className="mt-4 p-4 bg-[#FFFFFF] border border-[#171717] flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div>
+                  <p className="text-[10px] font-semibold tracking-[0.12em] text-[#064E3B] uppercase">
+                    PAYMENT VERIFICATION
+                  </p>
+                  <p className="mt-0.5 font-semibold text-[#171717]">
+                    {matchedOrder.paymentMethod === 'Razorpay'
+                      ? `Razorpay (${matchedOrder.paymentStatus})`
+                      : matchedOrder.paymentMethod === 'PhonePe'
+                      ? `PhonePe (${matchedOrder.paymentStatus})`
+                      : `Cash on Delivery (${matchedOrder.paymentStatus})`}
+                  </p>
+                </div>
+                {(matchedOrder.razorpayPaymentId || matchedOrder.razorpayOrderId) && (
+                  <div className="sm:text-right text-[11px] tabular-nums text-[#171717]">
+                    {matchedOrder.razorpayPaymentId && (
+                      <p>
+                        Payment ID: <strong>{matchedOrder.razorpayPaymentId}</strong>
+                      </p>
+                    )}
+                    {matchedOrder.razorpayOrderId && (
+                      <p>Order Ref: {matchedOrder.razorpayOrderId}</p>
+                    )}
+                  </div>
+                )}
+              </div>
 
               <div className="mt-6 pt-5 border-t border-[#171717]">
                 <p className="text-[11px] font-semibold tracking-[0.1em] text-[#064E3B] uppercase">

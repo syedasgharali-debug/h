@@ -69,12 +69,10 @@ export function Navbar({
 }: NavbarProps) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [collectionsMenuOpen, setCollectionsMenuOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const closeDrawerBtnRef = useRef<HTMLButtonElement>(null);
-  const collectionsRef = useRef<HTMLDivElement>(null);
 
   // Lock body scroll & close mobile drawer on Escape
   useEffect(() => {
@@ -98,30 +96,18 @@ export function Navbar({
     };
   }, [mobileMenuOpen]);
 
-  // Close search overlay or collections dropdown on Escape / outside click
+  // Close search overlay on Escape
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setSearchOpen(false);
-        setCollectionsMenuOpen(false);
-      }
-    };
-    const onPointerDown = (e: MouseEvent) => {
-      if (
-        collectionsMenuOpen &&
-        collectionsRef.current &&
-        !collectionsRef.current.contains(e.target as Node)
-      ) {
-        setCollectionsMenuOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('mousedown', onPointerDown);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('mousedown', onPointerDown);
     };
-  }, [collectionsMenuOpen]);
+  }, []);
 
   const liveSearchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -145,7 +131,6 @@ export function Navbar({
 
   const closeAllOverlays = () => {
     setMobileMenuOpen(false);
-    setCollectionsMenuOpen(false);
     setSearchOpen(false);
   };
 
@@ -155,7 +140,6 @@ export function Navbar({
   };
 
   const handleToggleSearch = () => {
-    setCollectionsMenuOpen(false);
     setSearchOpen((prev) => {
       const next = !prev;
       if (next) {
@@ -174,261 +158,108 @@ export function Navbar({
 
   return (
     <>
-      {/* Slim Announcement Bar */}
+      {/* Top Announcement Bar */}
       <div className="no-print bg-[#064E3B] text-[#FFFFFF] border-b border-[#171717]">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 min-h-[34px] py-1.5 flex items-center justify-center text-center">
-          <p className="font-sans text-[11px] font-semibold tracking-[0.12em] text-[#FFFFFF]">
+          <p className="font-sans text-[10px] sm:text-[11px] font-medium tracking-[0.1em] text-[#FFFFFF]">
             <span className="hidden sm:inline">
-              COMPLIMENTARY PAN-INDIA SHIPPING ABOVE ₹3,000 · SMALL-BATCH HAND-POURED IN RAIPUR
+              Free Shipping Pan-India | Enjoy 30% OFF Sitewide — Applied Automatically
             </span>
-            <span className="sm:hidden">FREE INDIA SHIPPING ABOVE ₹3,000 · HAND-POURED</span>
+            <span className="sm:hidden">
+              Free Shipping Pan-India | 30% OFF Sitewide
+            </span>
           </p>
         </div>
       </div>
 
-      {/* Main Sticky Header */}
+      {/* Minimalist 3-Part Sticky Header */}
       <header className="no-print sticky top-0 z-40 bg-[#FFFFFF] border-b border-[#171717]">
-        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-10 h-[76px] lg:h-[88px] flex items-center justify-between gap-2 sm:gap-3">
-          {/* Left Zone: Mobile Hamburger (< lg) / Logo on lg+ */}
-          <div className="flex items-center gap-2 lg:gap-8 min-w-0">
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-10 h-[68px] sm:h-[74px] grid grid-cols-3 items-center gap-2">
+          {/* Left Zone: Hamburger Menu Icon */}
+          <div className="flex items-center justify-start">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open navigation menu"
               aria-expanded={mobileMenuOpen}
               aria-controls="glorya-mobile-drawer"
-              className="lg:hidden min-h-[44px] min-w-[44px] -ml-1.5 flex items-center justify-center text-[#171717] hover:text-[#064E3B] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#064E3B]"
+              className="min-h-[44px] min-w-[44px] -ml-1.5 inline-flex items-center justify-center gap-2 text-[#171717] hover:text-[#064E3B] cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-[#064E3B]"
             >
-              <Menu className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
+              <Menu className="w-5 h-5" strokeWidth={1.6} aria-hidden="true" />
+              <span className="hidden md:inline font-sans text-[11px] font-semibold tracking-[0.14em] uppercase">
+                Menu
+              </span>
             </button>
+          </div>
 
-            {/* Desktop Logo Left (Balanced with 6-item primary nav) */}
+          {/* Center Zone: Centered GLORYA Serif Wordmark */}
+          <div className="flex items-center justify-center">
             <button
               type="button"
               onClick={() => runNav(onNavigateHome)}
-              aria-label="GLORYA Candle — Return to homepage"
-              className="hidden lg:inline-flex min-h-[44px] items-center shrink-0 cursor-pointer transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#064E3B]"
+              aria-label="GLORYA — Return to homepage"
+              className="min-h-[44px] px-2 inline-flex items-center justify-center cursor-pointer transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#064E3B]"
             >
-              <img
-                src="/assets/aistudio/GLORYA_Candle_Elegant_Logo_79792ceb.png"
-                alt="GLORYA Candle"
-                referrerPolicy="no-referrer"
-                className="h-14 xl:h-[62px] w-auto object-contain select-none"
-              />
+              <span className="font-serif font-semibold text-[26px] sm:text-[30px] lg:text-[34px] tracking-[0.22em] leading-none text-[#171717] uppercase select-none">
+                GLORYA
+              </span>
             </button>
-
-            {/* Primary Desktop Navigation (Home, Shop, Collections, Our Story, About Us, Contact Us) */}
-            <nav
-              aria-label="Primary Navigation"
-              className="hidden lg:flex items-center gap-5 xl:gap-6 font-serif font-semibold text-[16px] tracking-[0.02em]"
-            >
-              <button
-                type="button"
-                onClick={() => runNav(onNavigateHome)}
-                className={`min-h-[44px] inline-flex items-center whitespace-nowrap cursor-pointer transition-colors relative ${
-                  activeSection === 'home' ? 'text-[#064E3B]' : 'text-[#171717] hover:text-[#064E3B]'
-                }`}
-              >
-                Home
-                {activeSection === 'home' && (
-                  <span aria-hidden="true" className="absolute left-0 right-0 bottom-2.5 h-[1.5px] bg-[#064E3B]" />
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => runNav(() => onNavigateShop())}
-                className={`min-h-[44px] inline-flex items-center whitespace-nowrap cursor-pointer transition-colors relative ${
-                  activeSection === 'shop' ? 'text-[#064E3B]' : 'text-[#171717] hover:text-[#064E3B]'
-                }`}
-              >
-                Shop
-                {activeSection === 'shop' && (
-                  <span aria-hidden="true" className="absolute left-0 right-0 bottom-2.5 h-[1.5px] bg-[#064E3B]" />
-                )}
-              </button>
-
-              {/* Collections Dropdown */}
-              <div ref={collectionsRef} className="relative">
-                <button
-                  type="button"
-                  onClick={() => setCollectionsMenuOpen((prev) => !prev)}
-                  aria-expanded={collectionsMenuOpen}
-                  aria-haspopup="menu"
-                  className={`min-h-[44px] inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors relative ${
-                    activeSection === 'collections' || collectionsMenuOpen
-                      ? 'text-[#064E3B]'
-                      : 'text-[#171717] hover:text-[#064E3B]'
-                  }`}
-                >
-                  <span>Collections</span>
-                  <ChevronDown
-                    className={`w-3.5 h-3.5 transition-transform ${
-                      collectionsMenuOpen ? 'rotate-180' : ''
-                    }`}
-                    strokeWidth={1.75}
-                    aria-hidden="true"
-                  />
-                  {activeSection === 'collections' && (
-                    <span aria-hidden="true" className="absolute left-0 right-0 bottom-2.5 h-[1.5px] bg-[#064E3B]" />
-                  )}
-                </button>
-
-                {collectionsMenuOpen && (
-                  <div
-                    role="menu"
-                    className="absolute left-0 top-full mt-0 w-[340px] bg-[#FFFFFF] border border-[#171717] z-50"
-                  >
-                    <div className="p-3 bg-[#D8C3A5] border-b border-[#171717] flex items-center justify-between">
-                      <span className="font-sans text-[10px] font-semibold tracking-[0.16em] text-[#064E3B] uppercase">
-                        GLORYA COLLECTIONS
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => runNav(() => onNavigateShop())}
-                        className="font-sans text-[10px] font-semibold tracking-[0.1em] uppercase text-[#171717] hover:text-[#064E3B] cursor-pointer"
-                      >
-                        Shop All ({candles.length}) →
-                      </button>
-                    </div>
-                    <ul className="divide-y divide-[#D8C3A5] font-sans">
-                      {(['candles', 'gift-sets', 'bath-body', ...CORE_COLLECTIONS] as CollectionSlug[]).map(
-                        (slug) => {
-                          const meta = COLLECTION_META_MAP[slug];
-                          const count = getCandlesForCollection(candles, slug).length;
-                          return (
-                            <li key={slug}>
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => runNav(() => onNavigateCollection(slug))}
-                                className="w-full px-4 py-2.5 text-left flex items-center justify-between text-xs font-semibold text-[#171717] hover:bg-[#064E3B] hover:text-[#FFFFFF] cursor-pointer transition-colors"
-                              >
-                                <span>{meta.title}</span>
-                                <span className="text-[11px] tabular-nums opacity-85">
-                                  {slug === 'bath-body' ? 'Preview' : count}
-                                </span>
-                              </button>
-                            </li>
-                          );
-                        }
-                      )}
-                    </ul>
-                  </div>
-                )}
-              </div>
-
-              <button
-                type="button"
-                onClick={() => runNav(onNavigateOurStory)}
-                className={`min-h-[44px] inline-flex items-center whitespace-nowrap cursor-pointer transition-colors relative ${
-                  activeSection === 'our-story'
-                    ? 'text-[#064E3B]'
-                    : 'text-[#171717] hover:text-[#064E3B]'
-                }`}
-              >
-                Our Story
-                {activeSection === 'our-story' && (
-                  <span aria-hidden="true" className="absolute left-0 right-0 bottom-2.5 h-[1.5px] bg-[#064E3B]" />
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => runNav(onNavigateAboutUs)}
-                className={`min-h-[44px] inline-flex items-center whitespace-nowrap cursor-pointer transition-colors relative ${
-                  activeSection === 'about-us'
-                    ? 'text-[#064E3B]'
-                    : 'text-[#171717] hover:text-[#064E3B]'
-                }`}
-              >
-                About Us
-                {activeSection === 'about-us' && (
-                  <span aria-hidden="true" className="absolute left-0 right-0 bottom-2.5 h-[1.5px] bg-[#064E3B]" />
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => runNav(onNavigateContact)}
-                className={`min-h-[44px] inline-flex items-center whitespace-nowrap cursor-pointer transition-colors relative ${
-                  activeSection === 'contact'
-                    ? 'text-[#064E3B]'
-                    : 'text-[#171717] hover:text-[#064E3B]'
-                }`}
-              >
-                Contact Us
-                {activeSection === 'contact' && (
-                  <span aria-hidden="true" className="absolute left-0 right-0 bottom-2.5 h-[1.5px] bg-[#064E3B]" />
-                )}
-              </button>
-            </nav>
           </div>
 
-          {/* Mobile/Tablet Centered Logo (< lg) */}
-          <button
-            type="button"
-            onClick={() => runNav(onNavigateHome)}
-            aria-label="GLORYA Candle — Return to homepage"
-            className="lg:hidden min-h-[44px] px-1 inline-flex items-center justify-center shrink-0 cursor-pointer"
-          >
-            <img
-              src="/assets/aistudio/GLORYA_Candle_Elegant_Logo_79792ceb.png"
-              alt="GLORYA Candle"
-              referrerPolicy="no-referrer"
-              className="h-[52px] sm:h-14 w-auto max-w-[175px] sm:max-w-[220px] object-contain select-none"
-            />
-          </button>
-
-          {/* Right Zone: Search + Account + Shopping Bag */}
-          <div className="flex items-center justify-end gap-1.5 sm:gap-2 shrink-0">
+          {/* Right Zone: Search + Account + Shopping Bag with Live Counter */}
+          <div className="flex items-center justify-end gap-1 sm:gap-2">
             <button
               type="button"
               onClick={handleToggleSearch}
               aria-label={searchOpen ? 'Close search' : 'Search candles'}
               aria-expanded={searchOpen}
-              className={`min-h-[44px] min-w-[44px] flex items-center justify-center border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#064E3B] ${
+              className={`min-h-[42px] min-w-[42px] sm:min-h-[44px] sm:min-w-[44px] flex items-center justify-center border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#064E3B] ${
                 searchOpen
                   ? 'border-[#064E3B] bg-[#064E3B] text-[#FFFFFF]'
-                  : 'border-[#171717] bg-[#FFFFFF] text-[#171717] hover:border-[#064E3B] hover:text-[#064E3B]'
+                  : 'border-transparent bg-transparent text-[#171717] hover:text-[#064E3B]'
               }`}
             >
               {searchOpen ? (
-                <X className="w-4 h-4" strokeWidth={1.6} aria-hidden="true" />
+                <X className="w-[18px] h-[18px]" strokeWidth={1.6} aria-hidden="true" />
               ) : (
-                <Search className="w-4 h-4" strokeWidth={1.6} aria-hidden="true" />
+                <Search className="w-[18px] h-[18px]" strokeWidth={1.6} aria-hidden="true" />
               )}
             </button>
 
             <button
               type="button"
               onClick={() => runNav(() => onNavigateAccount('signin'))}
-              aria-label="My Account and Orders"
-              className={`hidden sm:inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 px-2.5 lg:px-3.5 text-xs font-sans font-semibold tracking-[0.05em] border whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#064E3B] ${
+              aria-label={customerFirstName ? `Account (${customerFirstName})` : 'My Account and Orders'}
+              className={`min-h-[42px] min-w-[42px] sm:min-h-[44px] sm:min-w-[44px] inline-flex items-center justify-center gap-1.5 px-1.5 sm:px-2 text-xs font-sans font-semibold border whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#064E3B] ${
                 activeSection === 'account'
-                  ? 'bg-[#064E3B] border-[#064E3B] text-[#FFFFFF]'
-                  : 'bg-[#FFFFFF] border-[#171717] text-[#171717] hover:border-[#064E3B] hover:text-[#064E3B]'
+                  ? 'border-[#064E3B] text-[#064E3B]'
+                  : 'border-transparent text-[#171717] hover:text-[#064E3B]'
               }`}
             >
-              <User className="w-4 h-4" strokeWidth={1.6} aria-hidden="true" />
-              <span className="hidden xl:inline">
-                {customerFirstName ? customerFirstName : 'Account'}
-              </span>
+              <User className="w-[18px] h-[18px]" strokeWidth={1.6} aria-hidden="true" />
+              {customerFirstName && (
+                <span className="hidden lg:inline text-[11px] tracking-[0.04em]">
+                  {customerFirstName}
+                </span>
+              )}
             </button>
 
             <button
               type="button"
               onClick={onOpenCart}
               aria-label={`Open shopping bag with ${cartCount} items`}
-              className={`min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-4 text-xs font-sans font-semibold tracking-[0.08em] border whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#064E3B] ${
-                cartCount > 0
-                  ? 'bg-[#064E3B] border-[#064E3B] text-[#FFFFFF] hover:bg-[#171717] hover:border-[#171717]'
-                  : 'bg-[#FFFFFF] border-[#171717] text-[#171717] hover:bg-[#064E3B] hover:border-[#064E3B] hover:text-[#FFFFFF]'
-              }`}
+              className="relative min-h-[42px] min-w-[42px] sm:min-h-[44px] px-2 sm:px-3 inline-flex items-center justify-center gap-1.5 text-xs font-sans font-semibold text-[#171717] hover:text-[#064E3B] whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#064E3B]"
             >
-              <ShoppingBag className="w-4 h-4" strokeWidth={1.6} aria-hidden="true" />
-              <span className="hidden sm:inline tabular-nums">BAG ({cartCount})</span>
-              <span className="sm:hidden tabular-nums font-semibold">{cartCount}</span>
+              <ShoppingBag className="w-[18px] h-[18px]" strokeWidth={1.6} aria-hidden="true" />
+              <span
+                className={`min-w-[20px] h-5 px-1 inline-flex items-center justify-center text-[10px] font-semibold tabular-nums ${
+                  cartCount > 0
+                    ? 'bg-[#064E3B] text-[#FFFFFF]'
+                    : 'bg-[#D8C3A5] text-[#171717]'
+                }`}
+              >
+                {cartCount}
+              </span>
             </button>
           </div>
         </div>
@@ -674,10 +505,10 @@ function MobileNavDrawer({
   return (
     <div
       id="glorya-mobile-drawer"
-      className="no-print lg:hidden fixed inset-0 z-50 flex bg-[#171717]/45"
+      className="no-print fixed inset-0 z-50 flex bg-[#171717]/45"
       role="dialog"
       aria-modal="true"
-      aria-label="GLORYA Mobile Navigation"
+      aria-label="GLORYA Navigation Menu"
     >
       <div className="w-full max-w-[360px] h-full bg-[#FFFFFF] border-r border-[#171717] flex flex-col overflow-hidden">
         {/* Drawer Header */}

@@ -4,11 +4,9 @@ import {
   ACTIVE_CUSTOMER_KEY,
   ADMIN_SESSION_KEY,
   CustomerAccount,
-  FulfillmentStatus,
   loadCustomers,
   loadOrders,
   Order,
-  PaymentStatus,
   saveCustomers,
   saveOrders,
 } from './data/orders';
@@ -16,6 +14,8 @@ import {
   applyProductOverrides,
   CollectionSlug,
   ContactInquiry,
+  loadCustomProducts,
+  loadDeletedProductIds,
   loadInquiries,
   loadProductOverrides,
   loadSiteContent,
@@ -23,6 +23,8 @@ import {
   NewsletterSubscriber,
   ProductOverride,
   ProductOverrideMap,
+  saveCustomProducts,
+  saveDeletedProductIds,
   saveInquiries,
   saveProductOverrides,
   saveSiteContent,
@@ -40,15 +42,12 @@ import { ActiveNavSection, Navbar } from './components/Navbar';
 import { ProductDetailPage } from './components/ProductDetailPage';
 import { CartDrawer, CartItem } from './components/CartDrawer';
 import {
-  ArtOfGiftingSection,
-  CategoryShowcase,
-  CraftsmanshipPreviewSection,
   EditorialHero,
-  FeaturedCollectionSpotlight,
-  FeaturedProductsShowcase,
-  GloryaExperienceSection,
-  HomeNewsletterSection,
-  InstagramGallerySection,
+  FeaturedProductSpotlights,
+  FestiveGiftingBanner,
+  MostLovedSection,
+  PremiumGiftingSection,
+  ShopByCollectionSection,
 } from './components/HomeSections';
 import { CollectionPage, ShopAllPage } from './components/ShopAndCollectionPages';
 import {
@@ -63,6 +62,7 @@ import { ContactPage, TrackOrderPage } from './components/StorePages';
 import { Footer } from './components/Footer';
 import { CustomerPortal } from './components/CustomerPortal';
 import { AdminDashboard } from './components/AdminDashboard';
+import { ProductFormResult } from './components/AdminProductModal';
 import { InvoiceModal } from './components/InvoiceModal';
 import { WHATSAPP_CONCIERGE_URL, WhatsAppIcon } from './components/SocialIcons';
 import { SnowOverlay } from './components/SnowOverlay';
@@ -129,23 +129,30 @@ export default function App() {
   const [productOverrides, setProductOverrides] = useState<ProductOverrideMap>(() =>
     loadProductOverrides()
   );
+  const [customProducts, setCustomProducts] = useState<Candle[]>(() => loadCustomProducts());
+  const [deletedProductIds, setDeletedProductIds] = useState<string[]>(() =>
+    loadDeletedProductIds()
+  );
   const [siteContent, setSiteContent] = useState<SiteContentConfig>(() => loadSiteContent());
   const [inquiries, setInquiries] = useState<ContactInquiry[]>(() => loadInquiries());
   const [subscribers, setSubscribers] = useState<NewsletterSubscriber[]>(() => loadSubscribers());
 
   const managedCandles = useMemo(
-    () => applyProductOverrides(CANDLES, productOverrides),
-    [productOverrides]
+    () =>
+      applyProductOverrides(CANDLES, productOverrides, customProducts, deletedProductIds),
+    [productOverrides, customProducts, deletedProductIds]
   );
 
-  const featuredHomepageCandles = useMemo(() => {
-    const selected = siteContent.featuredProductIds
-      .map((id) => managedCandles.find((c) => c.id === id))
-      .filter((c): c is NonNullable<typeof c> => Boolean(c));
-    return selected.length >= 4 ? selected.slice(0, 6) : managedCandles.slice(0, 4);
-  }, [managedCandles, siteContent.featuredProductIds]);
-
-  const [cartItems, setCartItems] = useState<CartItem[]>(() => loadSavedCart(CANDLES));
+  const [cartItems, setCartItems] = useState<CartItem[]>(() =>
+    loadSavedCart(
+      applyProductOverrides(
+        CANDLES,
+        loadProductOverrides(),
+        loadCustomProducts(),
+        loadDeletedProductIds()
+      )
+    )
+  );
   const [cartOpen, setCartOpen] = useState(false);
   const [cartInitialStep, setCartInitialStep] = useState<'bag' | 'checkout'>('bag');
 
@@ -161,7 +168,10 @@ export default function App() {
   });
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(() => {
     try {
-      return window.localStorage.getItem(ADMIN_SESSION_KEY) === 'true';
+      return (
+        window.localStorage.getItem(ADMIN_SESSION_KEY) === 'true' ||
+        window.sessionStorage.getItem(ADMIN_SESSION_KEY) === 'true'
+      );
     } catch {
       return false;
     }
@@ -263,6 +273,7 @@ export default function App() {
   const goContact = () => navigateToRoute({ view: 'contact' });
   const goTrackOrder = () => navigateToRoute({ view: 'track-order' });
   const goAccount = () => navigateToRoute({ view: 'account' });
+  const goAdmin = () => navigateToRoute({ view: 'admin' });
   const goPolicy = (slug: PolicySlug) => navigateToRoute({ view: 'policy', slug });
 
   // Shopping Cart Actions
@@ -500,12 +511,25 @@ export default function App() {
     return { ok: true, inquiry };
   };
 
-  // Strict Admin Auth & CMS Actions (#admin)
-  const handleAdminLogin = (emailInput: string, passwordInput: string): boolean => {
-    if (emailInput.toLowerCase() === 'demo@gmail.com' && passwordInput === '12345678') {
+  // Strict Admin Auth & Live Operations (/admin)
+  const handleAdminLogin = (
+    emailInput: string,
+    passwordInput: string,
+    remember: boolean
+  ): boolean => {
+    if (
+      emailInput.trim().toLowerCase() === 'admin@gloryacandles.com' &&
+      passwordInput === 'GloryaAdmin@2026'
+    ) {
       setIsAdminAuthenticated(true);
       try {
-        window.localStorage.setItem(ADMIN_SESSION_KEY, 'true');
+        if (remember) {
+          window.localStorage.setItem(ADMIN_SESSION_KEY, 'true');
+          window.sessionStorage.removeItem(ADMIN_SESSION_KEY);
+        } else {
+          window.sessionStorage.setItem(ADMIN_SESSION_KEY, 'true');
+          window.localStorage.removeItem(ADMIN_SESSION_KEY);
+        }
       } catch {
         // Safe fallback
       }
@@ -518,25 +542,22 @@ export default function App() {
     setIsAdminAuthenticated(false);
     try {
       window.localStorage.removeItem(ADMIN_SESSION_KEY);
+      window.sessionStorage.removeItem(ADMIN_SESSION_KEY);
     } catch {
       // Safe fallback
     }
+    goHome();
   };
 
-  const handleUpdateFulfillment = (orderId: string, status: FulfillmentStatus) => {
+  const handleUpdateOrder = (
+    orderId: string,
+    patch: Partial<
+      Pick<Order, 'fulfillmentStatus' | 'paymentStatus' | 'courierName' | 'trackingNumber'>
+    >
+  ) => {
     setOrders((prev) => {
       const next = prev.map((order) =>
-        order.id === orderId ? { ...order, fulfillmentStatus: status } : order
-      );
-      saveOrders(next);
-      return next;
-    });
-  };
-
-  const handleUpdatePayment = (orderId: string, status: PaymentStatus) => {
-    setOrders((prev) => {
-      const next = prev.map((order) =>
-        order.id === orderId ? { ...order, paymentStatus: status } : order
+        order.id === orderId ? { ...order, ...patch } : order
       );
       saveOrders(next);
       return next;
@@ -558,6 +579,89 @@ export default function App() {
       saveProductOverrides(next);
       return next;
     });
+  };
+
+  const handleSaveProduct = (result: ProductFormResult) => {
+    const { isNew, candle, available } = result;
+    if (isNew) {
+      setCustomProducts((prev) => {
+        const next = [...prev, candle];
+        saveCustomProducts(next);
+        return next;
+      });
+      if (!available) {
+        handleUpdateProductOverride(candle.id, { available: false });
+      }
+      return;
+    }
+
+    const isCustom = customProducts.some((c) => c.id === candle.id);
+    if (isCustom) {
+      setCustomProducts((prev) => {
+        const next = prev.map((c) => (c.id === candle.id ? candle : c));
+        saveCustomProducts(next);
+        return next;
+      });
+      handleUpdateProductOverride(candle.id, {
+        available,
+        price: candle.price,
+        originalPrice: candle.originalPrice,
+      });
+    } else {
+      handleUpdateProductOverride(candle.id, {
+        number: candle.number,
+        name: candle.name,
+        slug: candle.slug,
+        productType: candle.productType,
+        price: candle.price,
+        originalPrice: candle.originalPrice,
+        available,
+        collection: candle.collection,
+        secondaryCollections: candle.secondaryCollections,
+        tagline: candle.tagline,
+        fragrance: candle.fragrance,
+        scentSummary: candle.scentSummary,
+        shortSummary: candle.shortSummary,
+        scentPyramid: candle.scentPyramid,
+        description: candle.description,
+        highlights: candle.highlights,
+        specs: candle.specs,
+        specRows: candle.specRows,
+        careList: candle.careList,
+        image: candle.image,
+        galleryImages: candle.galleryImages,
+        galleryLabels: candle.galleryLabels,
+        fragranceVariants: candle.fragranceVariants,
+        variantSwatches: candle.variantSwatches,
+      });
+    }
+  };
+
+  const handleDeleteProduct = (candleId: string) => {
+    const isCustom = customProducts.some((c) => c.id === candleId);
+    if (isCustom) {
+      setCustomProducts((prev) => {
+        const next = prev.filter((c) => c.id !== candleId);
+        saveCustomProducts(next);
+        return next;
+      });
+    } else {
+      setDeletedProductIds((prev) => {
+        if (prev.includes(candleId)) return prev;
+        const next = [...prev, candleId];
+        saveDeletedProductIds(next);
+        return next;
+      });
+    }
+
+    setCartItems((prev) => prev.filter((item) => item.candle.id !== candleId));
+
+    if (siteContent.featuredProductIds.includes(candleId)) {
+      const nextIds = siteContent.featuredProductIds.filter((id) => id !== candleId);
+      const nextContent = { ...siteContent, featuredProductIds: nextIds };
+      setSiteContent(nextContent);
+      saveSiteContent(nextContent);
+    }
   };
 
   const handleToggleFeaturedProduct = (
@@ -627,8 +731,9 @@ export default function App() {
           subscribers={subscribers}
           onLogin={handleAdminLogin}
           onLogout={handleAdminLogout}
-          onUpdateFulfillment={handleUpdateFulfillment}
-          onUpdatePayment={handleUpdatePayment}
+          onUpdateOrder={handleUpdateOrder}
+          onSaveProduct={handleSaveProduct}
+          onDeleteProduct={handleDeleteProduct}
           onUpdateProductOverride={handleUpdateProductOverride}
           onToggleFeaturedProduct={handleToggleFeaturedProduct}
           onUpdateSiteContent={handleUpdateSiteContent}
@@ -675,63 +780,46 @@ export default function App() {
       <main className="flex-1">
         {route.view === 'home' && (
           <>
-            {/* Section 1: Editorial Hero */}
+            {/* 1. 3-Slide Editorial Product Hero Carousel */}
             <EditorialHero
               candles={managedCandles}
               onShopNow={() => goShop()}
-              onDiscoverStory={goOurStory}
-              onOpenGiftSets={() => goCollection('gift-sets')}
               onSelectCandle={goProduct}
             />
 
-            {/* Section 2: Shop by Category (Candles, Bath & Body, Gift Sets, Festive) */}
-            <CategoryShowcase
+            {/* 2. Section 1 — Most Loved Candles */}
+            <MostLovedSection
+              candles={managedCandles}
+              onSelectCandle={goProduct}
+              onQuickAdd={(candle) => handleAddToCart(candle, 1)}
+              onViewAll={() => goShop()}
+            />
+
+            {/* 3. Section 2 & 3 — Two Featured Product Split Spotlights */}
+            <FeaturedProductSpotlights
+              candles={managedCandles}
+              onSelectCandle={goProduct}
+              onAddToCart={(candle) =>
+                handleAddToCart(candle, 1, undefined, { openCart: true })
+              }
+            />
+
+            {/* 4. Section 4 — The Premium Gifting Corner */}
+            <PremiumGiftingSection
+              candles={managedCandles}
+              onSelectCandle={goProduct}
+              onQuickAdd={(candle) => handleAddToCart(candle, 1)}
+              onNavigateGifts={() => goCollection('gifts-under-499')}
+            />
+
+            {/* 5. Section 5 — Shop by Collection (4-Card Visual Grid) */}
+            <ShopByCollectionSection
               candles={managedCandles}
               onNavigateCollection={goCollection}
             />
 
-            {/* Section 3: Featured Products (Strictly 4–6 Admin-Selected Products Only) */}
-            <FeaturedProductsShowcase
-              featuredCandles={featuredHomepageCandles}
-              totalProductCount={managedCandles.length}
-              onSelectCandle={goProduct}
-              onQuickAdd={(candle) => handleAddToCart(candle, 1)}
-              onViewAllProducts={() => goShop()}
-            />
-
-            {/* Section 4: Featured Collection Spotlight */}
-            <FeaturedCollectionSpotlight
-              collectionSlug={siteContent.featuredCollectionSlug}
-              candles={managedCandles}
-              onExploreCollection={goCollection}
-            />
-
-            {/* Section 5: The GLORYA Experience (Concise Intro -> /our-story) */}
-            <GloryaExperienceSection
-              onDiscoverOurStory={goOurStory}
-              onOpenAboutUs={goAboutUs}
-            />
-
-            {/* Section 6: The Art of Gifting */}
-            <ArtOfGiftingSection
-              candles={managedCandles}
-              onShopGifts={() => goCollection('gift-sets')}
-              onSelectCandle={goProduct}
-            />
-
-            {/* Section 7: Craftsmanship Summary (-> /craftsmanship) */}
-            <CraftsmanshipPreviewSection
-              onLearnMore={goCraftsmanship}
-              onOpenCareGuide={goCandleCare}
-            />
-
-            {/* Section 8: Authentic Studio Lookbook (@glorya_candle) */}
-            <InstagramGallerySection candles={managedCandles} />
-
-            {/* Section 9: Connected Newsletter Subscription */}
-            <HomeNewsletterSection
-              onSubscribe={(email) => handleSubscribeNewsletter(email, 'homepage')}
-            />
+            {/* 6. Section 6 — Secret Santa & Festive Gifting Banner */}
+            <FestiveGiftingBanner onShopNow={() => goCollection('gift-sets')} />
           </>
         )}
 
@@ -846,6 +934,7 @@ export default function App() {
             onResetPassword={handleCustomerResetPassword}
             onViewInvoice={setInvoiceOrder}
             onNavigateTrackOrder={goTrackOrder}
+            onNavigateAdmin={goAdmin}
             onBackToStore={goHome}
           />
         )}
@@ -881,6 +970,7 @@ export default function App() {
         onNavigateContact={goContact}
         onNavigateTrackOrder={goTrackOrder}
         onNavigateAccount={goAccount}
+        onNavigateAdmin={goAdmin}
         onNavigatePolicy={goPolicy}
         onSubscribeNewsletter={(email) => handleSubscribeNewsletter(email, 'footer')}
       />
@@ -890,6 +980,8 @@ export default function App() {
         initialStep={cartInitialStep}
         items={cartItems}
         activeCustomer={activeCustomer}
+        onlinePaymentEnabled={siteContent.onlinePaymentEnabled}
+        codPaymentEnabled={siteContent.codPaymentEnabled}
         onClose={() => {
           setCartOpen(false);
           setCartInitialStep('bag');
