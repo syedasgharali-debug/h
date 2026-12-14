@@ -849,7 +849,7 @@ export function ProductDetailPage({
             <p className="font-sans text-xs text-[#171717] leading-relaxed pt-2 border-t border-[#D8C3A5]">
               Complimentary Pan-India shipping above{' '}
               <strong className="tabular-nums">{formatINR(FREE_SHIPPING_THRESHOLD_INR)}</strong> ·
-              PhonePe UPI &amp; Cash on Delivery accepted.
+              Razorpay (UPI, Cards, NetBanking) &amp; Cash on Delivery accepted.
             </p>
           </div>
         </div>

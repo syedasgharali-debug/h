@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
@@ -100,6 +100,8 @@ export function CartDrawer({
   const [pinCode, setPinCode] = useState('');
   const [giftNote, setGiftNote] = useState('');
 
+  const formScrollRef = useRef<HTMLDivElement | null>(null);
+
   // Pre-fill signed-in customer details when opening checkout
   useEffect(() => {
     if (activeCustomer) {
@@ -109,12 +111,19 @@ export function CartDrawer({
     }
   }, [activeCustomer]);
 
+  // Auto-scroll checkout drawer to top whenever an error appears
+  useEffect(() => {
+    if (formError && formScrollRef.current) {
+      formScrollRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [formError]);
+
   // Sync requested initial step (e.g., 'checkout' for Buy Now) whenever drawer opens
   useEffect(() => {
-    if (isOpen && step !== 'confirmed') {
+    if (isOpen && step !== 'confirmed' && paymentBusy === 'idle') {
       setStep(initialStep === 'checkout' && items.length > 0 ? 'checkout' : 'bag');
     }
-  }, [isOpen, initialStep, items.length]);
+  }, [isOpen, initialStep, items.length, paymentBusy]);
 
   // Sync payment method when admin toggles online/COD availability
   useEffect(() => {
@@ -356,13 +365,18 @@ export function CartDrawer({
       const internalOrderId = orderRes.internalOrderId;
       let handledFinalEvent = false;
 
+      const isHttps = window.location.protocol === 'https:';
       const rzp = new window.Razorpay({
         key: orderRes.keyId,
         amount: orderRes.amount ?? Math.round(grandTotal * 100),
         currency: orderRes.currency ?? 'INR',
         name: 'GLORYA Candles',
         description: `Order #${internalOrderId} — Handcrafted Candles`,
-        image: `${window.location.origin}/assets/aistudio/GLORYA_Candle_Elegant_Logo_79792ceb.png`,
+        ...(isHttps
+          ? {
+              image: `${window.location.origin}/assets/aistudio/GLORYA_Candle_Elegant_Logo_79792ceb.png`,
+            }
+          : {}),
         order_id: orderRes.razorpayOrderId,
         prefill: {
           name: fullName.trim(),
@@ -376,6 +390,8 @@ export function CartDrawer({
           color: '#064E3B',
         },
         modal: {
+          escape: true,
+          backdropclose: false,
           confirm_close: true,
           ondismiss: () => {
             if (!handledFinalEvent) {
@@ -744,10 +760,10 @@ export function CartDrawer({
             </>
           )}
 
-          {/* STEP 2: INDIAN DELIVERY FORM + PHONEPE / COD */}
+          {/* STEP 2: INDIAN DELIVERY FORM + RAZORPAY / COD */}
           {step === 'checkout' && (
             <form onSubmit={handleCheckoutSubmit} className="flex-1 flex flex-col overflow-hidden">
-              <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-5 space-y-4">
+              <div ref={formScrollRef} className="flex-1 overflow-y-auto px-5 sm:px-6 py-5 space-y-4">
                 <div className="p-4 bg-[#D8C3A5] border border-[#171717] space-y-1.5 text-xs text-[#171717]">
                   <div className="flex items-center justify-between">
                     <span>
@@ -1003,7 +1019,16 @@ export function CartDrawer({
               </div>
 
               {/* Sticky Bottom Place Order CTA */}
-              <div className="sticky bottom-0 px-4 pt-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] lg:p-6 bg-[#D8C3A5] border-t border-[#171717] shrink-0">
+              <div className="sticky bottom-0 px-4 pt-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] lg:p-6 bg-[#D8C3A5] border-t border-[#171717] shrink-0 space-y-2.5">
+                {formError && (
+                  <p
+                    role="alert"
+                    className="px-3 py-2 bg-[#FFFFFF] border border-[#171717] text-[11px] font-medium text-[#171717] leading-snug"
+                  >
+                    {formError}
+                  </p>
+                )}
+
                 <button
                   type="submit"
                   disabled={paymentBusy !== 'idle'}
@@ -1036,6 +1061,22 @@ export function CartDrawer({
                     </>
                   )}
                 </button>
+
+                {paymentBusy === 'modal_open' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPaymentBusy('idle');
+                      setPaymentRetryAvailable(true);
+                      setFormError(
+                        'Payment reset. If the Razorpay window did not appear, check popup blockers or click Pay Now again.'
+                      );
+                    }}
+                    className="w-full text-center text-[11px] font-medium text-[#171717] underline underline-offset-2 cursor-pointer hover:text-[#064E3B]"
+                  >
+                    Payment window not visible? Click here to retry
+                  </button>
+                )}
               </div>
             </form>
           )}

@@ -89,12 +89,14 @@ export interface RazorpayCheckoutOptions {
     ondismiss?: () => void;
     escape?: boolean;
     confirm_close?: boolean;
+    backdropclose?: boolean;
   };
   handler: (response: RazorpaySuccessResponse) => void;
 }
 
 interface RazorpayInstance {
   open: () => void;
+  close?: () => void;
   on: (event: 'payment.failed', callback: (response: RazorpayFailureResponse) => void) => void;
 }
 
@@ -105,11 +107,13 @@ declare global {
 }
 
 const RAZORPAY_CHECKOUT_SCRIPT_URL = 'https://checkout.razorpay.com/v1/checkout.js';
+const SCRIPT_LOAD_TIMEOUT_MS = 12000;
 
 let scriptLoadPromise: Promise<boolean> | null = null;
 
 /**
- * Dynamically loads the official Razorpay Standard Checkout SDK once per session.
+ * Dynamically loads the official Razorpay Standard Checkout SDK once per session,
+ * with a timeout safeguard so a blocked or offline CDN never hangs checkout.
  */
 export function loadRazorpayCheckoutScript(): Promise<boolean> {
   if (typeof window === 'undefined') return Promise.resolve(false);
@@ -118,30 +122,37 @@ export function loadRazorpayCheckoutScript(): Promise<boolean> {
   if (scriptLoadPromise) return scriptLoadPromise;
 
   scriptLoadPromise = new Promise<boolean>((resolve) => {
+    let settled = false;
+    const finish = (ok: boolean) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      if (!ok) scriptLoadPromise = null;
+      resolve(ok);
+    };
+
+    const timer = window.setTimeout(() => {
+      finish(Boolean(window.Razorpay));
+    }, SCRIPT_LOAD_TIMEOUT_MS);
+
     const existing = document.querySelector<HTMLScriptElement>(
       `script[src="${RAZORPAY_CHECKOUT_SCRIPT_URL}"]`
     );
     if (existing) {
       if (window.Razorpay) {
-        resolve(true);
+        finish(true);
         return;
       }
-      existing.addEventListener('load', () => resolve(Boolean(window.Razorpay)), { once: true });
-      existing.addEventListener('error', () => {
-        scriptLoadPromise = null;
-        resolve(false);
-      }, { once: true });
+      existing.addEventListener('load', () => finish(Boolean(window.Razorpay)), { once: true });
+      existing.addEventListener('error', () => finish(false), { once: true });
       return;
     }
 
     const script = document.createElement('script');
     script.src = RAZORPAY_CHECKOUT_SCRIPT_URL;
     script.async = true;
-    script.onload = () => resolve(Boolean(window.Razorpay));
-    script.onerror = () => {
-      scriptLoadPromise = null;
-      resolve(false);
-    };
+    script.onload = () => finish(Boolean(window.Razorpay));
+    script.onerror = () => finish(false);
     document.body.appendChild(script);
   });
 
@@ -177,13 +188,17 @@ export async function createRazorpayOrder(
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify(payload),
   });
-  const data = (await res.json().catch(() => ({}))) as CreateRazorpayOrderResponse;
-  if (!res.ok) {
+  const data = (await res.json().catch(() => null)) as CreateRazorpayOrderResponse | null;
+  if (!res.ok || !data) {
     return {
       ok: false,
-      code: data.code,
-      missingKeys: data.missingKeys,
-      error: data.error || 'Unable to initiate Razorpay order. Please try again.',
+      code: data?.code,
+      missingKeys: data?.missingKeys,
+      error:
+        data?.error ||
+        (res.status >= 500
+          ? 'Payment server is temporarily unavailable (HTTP 500). Please retry in a moment or choose Cash on Delivery.'
+          : 'Unable to initiate Razorpay order. Please check your details and try again.'),
     };
   }
   return data;
@@ -197,12 +212,14 @@ export async function verifyRazorpayPayment(
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify(payload),
   });
-  const data = (await res.json().catch(() => ({}))) as VerifyRazorpayPaymentResponse;
-  if (!res.ok) {
+  const data = (await res.json().catch(() => null)) as VerifyRazorpayPaymentResponse | null;
+  if (!res.ok || !data) {
     return {
       ok: false,
       verified: false,
-      error: data.error || 'Payment signature verification failed.',
+      error:
+        data?.error ||
+        'Payment verification could not reach the server. Please retry or contact support with your Payment ID.',
     };
   }
   return data;
