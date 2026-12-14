@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, Copy, Download, Printer, X } from 'lucide-react';
 import { formatINR } from '../data/candles';
 import {
@@ -7,6 +8,7 @@ import {
   formatOrderDate,
   Order,
 } from '../data/orders';
+import { downloadOrderInvoicePdf } from '../utils/invoicePdf';
 import { GLORYA_ORDER_EMAIL, GLORYA_WHATSAPP_DISPLAY } from './SocialIcons';
 
 interface InvoiceModalProps {
@@ -16,12 +18,36 @@ interface InvoiceModalProps {
 
 export function InvoiceModal({ order, onClose }: InvoiceModalProps) {
   const [copied, setCopied] = useState(false);
+  const [downloaded, setDownloaded] = useState(false);
+
+  // Mark body while invoice modal is open so @media print hides the entire storefront/catalog
+  useEffect(() => {
+    if (!order) return;
+    document.body.classList.add('invoice-modal-open');
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.classList.remove('invoice-modal-open');
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [order, onClose]);
 
   if (!order) return null;
 
   const gst = calculateGstBreakdown(order.subtotal);
   const { compareAtSubtotal, discountSavings, discountPercent } =
     calculateOrderSavings(order);
+
+  const handleDownloadPdf = () => {
+    downloadOrderInvoicePdf(order);
+    setDownloaded(true);
+    window.setTimeout(() => setDownloaded(false), 2400);
+  };
 
   const handlePrint = () => {
     window.print();
@@ -72,7 +98,6 @@ export function InvoiceModal({ order, onClose }: InvoiceModalProps) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2400);
     } catch {
-      // Fallback for restricted clipboard environments
       const textarea = document.createElement('textarea');
       textarea.value = summary;
       textarea.style.position = 'fixed';
@@ -86,9 +111,9 @@ export function InvoiceModal({ order, onClose }: InvoiceModalProps) {
     }
   };
 
-  return (
+  return createPortal(
     <div
-      className="print-invoice-root fixed inset-0 z-50 bg-[#171717]/45 overflow-y-auto p-3 sm:p-6 flex items-start justify-center"
+      className="print-invoice-root fixed inset-0 z-[60] bg-[#171717]/45 overflow-y-auto p-3 sm:p-6 flex items-start justify-center"
       role="dialog"
       aria-modal="true"
       aria-label={`Tax Invoice and Receipt ${order.invoiceNumber}`}
@@ -113,25 +138,34 @@ export function InvoiceModal({ order, onClose }: InvoiceModalProps) {
               ) : (
                 <>
                   <Copy className="w-3.5 h-3.5" strokeWidth={1.6} />
-                  <span>COPY RECEIPT SUMMARY</span>
+                  <span>COPY SUMMARY</span>
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={handleDownloadPdf}
+              className="min-h-[40px] inline-flex items-center gap-1.5 px-4 bg-[#064E3B] border border-[#064E3B] text-[#FFFFFF] text-xs font-semibold tracking-[0.08em] cursor-pointer hover:bg-[#171717] hover:border-[#171717] transition-colors whitespace-nowrap"
+            >
+              {downloaded ? (
+                <>
+                  <Check className="w-3.5 h-3.5" strokeWidth={1.8} />
+                  <span>INVOICE PDF SAVED</span>
+                </>
+              ) : (
+                <>
+                  <Download className="w-3.5 h-3.5" strokeWidth={1.6} />
+                  <span>DOWNLOAD PDF INVOICE</span>
                 </>
               )}
             </button>
             <button
               type="button"
               onClick={handlePrint}
-              className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 bg-[#FFFFFF] border border-[#171717] text-[#171717] text-xs font-semibold tracking-[0.06em] cursor-pointer hover:bg-[#064E3B] hover:border-[#064E3B] hover:text-[#FFFFFF] transition-colors whitespace-nowrap"
-            >
-              <Download className="w-3.5 h-3.5" strokeWidth={1.6} />
-              <span>DOWNLOAD PDF</span>
-            </button>
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="min-h-[40px] inline-flex items-center gap-1.5 px-4 bg-[#064E3B] border border-[#064E3B] text-[#FFFFFF] text-xs font-semibold tracking-[0.08em] cursor-pointer hover:bg-[#171717] hover:border-[#171717] transition-colors whitespace-nowrap"
+              className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 bg-[#FFFFFF] border border-[#171717] text-[#171717] text-xs font-semibold tracking-[0.06em] cursor-pointer hover:bg-[#171717] hover:text-[#FFFFFF] transition-colors whitespace-nowrap"
             >
               <Printer className="w-3.5 h-3.5" strokeWidth={1.6} aria-hidden="true" />
-              <span>PRINT RECEIPT</span>
+              <span>PRINT</span>
             </button>
             <button
               type="button"
@@ -398,6 +432,7 @@ export function InvoiceModal({ order, onClose }: InvoiceModalProps) {
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

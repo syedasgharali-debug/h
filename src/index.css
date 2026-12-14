@@ -57,9 +57,22 @@
   scrollbar-width: none;
 }
 
+@page {
+  size: A4 portrait;
+  margin: 10mm;
+}
+
 @media print {
+  html,
   body {
     background-color: #FFFFFF !important;
+    overflow: visible !important;
+    height: auto !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  body.invoice-modal-open > :not(.print-invoice-root) {
+    display: none !important;
   }
   .no-print {
     display: none !important;
@@ -67,16 +80,21 @@
   .print-invoice-root {
     position: static !important;
     inset: auto !important;
+    display: block !important;
     background: #FFFFFF !important;
     padding: 0 !important;
+    margin: 0 !important;
     overflow: visible !important;
+    width: 100% !important;
+    height: auto !important;
   }
   .print-invoice-sheet {
-    border: none !important;
+    border: 1px solid #171717 !important;
     max-width: 100% !important;
     width: 100% !important;
     margin: 0 !important;
     padding: 0 !important;
+    box-shadow: none !important;
   }
 }
 

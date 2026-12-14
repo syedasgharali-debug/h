@@ -148,7 +148,10 @@ function getClientIp(req) {
 function sendJson(res, statusCode, payload) {
   res.statusCode = statusCode;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+  res.setHeader('CDN-Cache-Control', 'no-store');
+  res.setHeader('Vercel-CDN-Cache-Control', 'no-store');
+  res.setHeader('Pragma', 'no-cache');
   res.end(JSON.stringify(payload));
 }
 
@@ -208,23 +211,61 @@ function formatINR(amount) {
 }
 
 /**
+ * Reads an environment variable strictly from runtime process.env,
+ * trimming whitespace and accidental wrapping quotes.
+ */
+function readEnvTrimmed(...names) {
+  for (const name of names) {
+    const raw = process.env[name];
+    if (typeof raw === 'string') {
+      const cleaned = raw.trim().replace(/^["']|["']$/g, '').trim();
+      if (cleaned.length > 0) return cleaned;
+    }
+  }
+  return '';
+}
+
+/**
  * Reads Razorpay credentials strictly from server-side process.env.
  * Never logs or exposes RAZORPAY_KEY_SECRET or RAZORPAY_WEBHOOK_SECRET.
+ * Checkout requires ONLY RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET (not webhook secret).
  */
 export function getRazorpayServerConfig() {
-  const keyId = process.env.RAZORPAY_KEY_ID?.trim() || '';
-  const keySecret = process.env.RAZORPAY_KEY_SECRET?.trim() || '';
-  const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET?.trim() || '';
+  const keyId = readEnvTrimmed(
+    'RAZORPAY_KEY_ID',
+    'RAZORPAY_KEY',
+    'NEXT_PUBLIC_RAZORPAY_KEY_ID',
+    'VITE_RAZORPAY_KEY_ID'
+  );
+  const keySecret = readEnvTrimmed(
+    'RAZORPAY_KEY_SECRET',
+    'RAZORPAY_SECRET',
+    'RAZORPAY_SECRET_KEY'
+  );
+  const webhookSecret = readEnvTrimmed(
+    'RAZORPAY_WEBHOOK_SECRET',
+    'RAZORPAY_WEBHOOK_KEY'
+  );
+
+  const hasKeyId = Boolean(keyId);
+  const hasKeySecret = Boolean(keySecret);
+  const hasWebhookSecret = Boolean(webhookSecret);
+  const configured = hasKeyId && hasKeySecret;
 
   const missingKeys = [];
-  if (!keyId) missingKeys.push('RAZORPAY_KEY_ID');
-  if (!keySecret) missingKeys.push('RAZORPAY_KEY_SECRET');
-  if (!webhookSecret) missingKeys.push('RAZORPAY_WEBHOOK_SECRET');
+  if (!hasKeyId) missingKeys.push('RAZORPAY_KEY_ID');
+  if (!hasKeySecret) missingKeys.push('RAZORPAY_KEY_SECRET');
+  if (!hasWebhookSecret) missingKeys.push('RAZORPAY_WEBHOOK_SECRET');
 
-  const configured = Boolean(keyId && keySecret);
+  const keyMode = keyId.startsWith('rzp_live_')
+    ? 'live'
+    : keyId.startsWith('rzp_test_')
+    ? 'test'
+    : 'unknown';
+
   const mode = !configured
     ? 'unconfigured'
-    : keyId.startsWith('rzp_live_')
+    : keyMode === 'live'
     ? 'live'
     : 'test';
 
@@ -242,10 +283,15 @@ export function getRazorpayServerConfig() {
     keySecret,
     webhookSecret,
     configured,
+    hasKeyId,
+    hasKeySecret,
+    hasWebhookSecret,
+    keyMode,
     mode,
     maskedKeyId,
-    webhookConfigured: Boolean(webhookSecret),
+    webhookConfigured: hasWebhookSecret,
     missingKeys,
+    vercelEnv: process.env.VERCEL_ENV || process.env.NODE_ENV || 'unknown',
   };
 }
 
@@ -707,7 +753,7 @@ async function notifyOwnerOnce(order) {
 }
 
 /* ============================================================================
- * 1. GET /api/razorpay/status — Masked status (zero secrets exposed)
+ * 1. GET /api/razorpay/status — Diagnostic status (zero secrets exposed)
  * ========================================================================== */
 export async function handleRazorpayStatus(req, res) {
   if (req.method !== 'GET') {
@@ -715,11 +761,17 @@ export async function handleRazorpayStatus(req, res) {
   }
   const cfg = getRazorpayServerConfig();
   return sendJson(res, 200, {
+    ok: true,
     configured: cfg.configured,
+    hasKeyId: cfg.hasKeyId,
+    hasKeySecret: cfg.hasKeySecret,
+    hasWebhookSecret: cfg.hasWebhookSecret,
+    keyMode: cfg.keyMode,
     mode: cfg.mode,
     maskedKeyId: cfg.maskedKeyId,
     webhookConfigured: cfg.webhookConfigured,
     missingKeys: cfg.missingKeys,
+    vercelEnv: cfg.vercelEnv,
   });
 }
 

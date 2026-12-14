@@ -3,6 +3,7 @@ import {
   AlertCircle,
   ArrowLeft,
   Check,
+  Download,
   FileText,
   Loader2,
   Minus,
@@ -29,6 +30,7 @@ import {
   RazorpayGatewayStatus,
   verifyRazorpayPayment,
 } from '../utils/razorpay';
+import { downloadOrderInvoicePdf } from '../utils/invoicePdf';
 import { CandleArtwork } from './CandleArtwork';
 import {
   buildOrderWhatsAppUrl,
@@ -134,14 +136,19 @@ export function CartDrawer({
     }
   }, [onlinePaymentEnabled, codPaymentEnabled, paymentMethod]);
 
-  // Fetch masked Razorpay status and preload official Checkout SDK when entering Checkout
+  // Fetch fresh Razorpay status (cache: no-store) and preload Checkout SDK when entering Checkout
   useEffect(() => {
-    if (isOpen && step === 'checkout') {
-      void fetchRazorpayStatus().then((status) => setRazorpayStatus(status));
-      if (onlinePaymentEnabled) {
-        void loadRazorpayCheckoutScript();
-      }
+    if (!isOpen || step !== 'checkout') return;
+    let active = true;
+    void fetchRazorpayStatus().then((status) => {
+      if (active) setRazorpayStatus(status);
+    });
+    if (onlinePaymentEnabled) {
+      void loadRazorpayCheckoutScript();
     }
+    return () => {
+      active = false;
+    };
   }, [isOpen, step, onlinePaymentEnabled]);
 
   // Prevent background scrolling and support Escape key while drawer is open
@@ -333,23 +340,28 @@ export function CartDrawer({
 
       if (!orderRes.ok || !orderRes.razorpayOrderId || !orderRes.keyId || !orderRes.internalOrderId) {
         if (orderRes.code === 'RAZORPAY_NOT_CONFIGURED') {
-          setRazorpayStatus({
-            configured: false,
-            mode: 'unconfigured',
-            maskedKeyId: null,
-            webhookConfigured: false,
-            missingKeys: orderRes.missingKeys ?? [
-              'RAZORPAY_KEY_ID',
-              'RAZORPAY_KEY_SECRET',
-              'RAZORPAY_WEBHOOK_SECRET',
-            ],
-          });
+          void fetchRazorpayStatus().then((fresh) => setRazorpayStatus(fresh));
         }
         setFormError(orderRes.error || 'Could not initialize Razorpay checkout.');
         setPaymentRetryAvailable(true);
         setPaymentBusy('idle');
         return;
       }
+
+      // Live order created — ensure any previously cached unconfigured banner is cleared
+      setRazorpayStatus((prev) => ({
+        ok: true,
+        configured: true,
+        hasKeyId: true,
+        hasKeySecret: true,
+        hasWebhookSecret: prev?.hasWebhookSecret ?? prev?.webhookConfigured ?? false,
+        keyMode: orderRes.keyId?.startsWith('rzp_live_') ? 'live' : 'test',
+        mode: orderRes.keyId?.startsWith('rzp_live_') ? 'live' : 'test',
+        maskedKeyId: prev?.maskedKeyId ?? null,
+        webhookConfigured: prev?.webhookConfigured ?? false,
+        missingKeys: [],
+        vercelEnv: prev?.vercelEnv,
+      }));
 
       // Step 2: Dynamically load official Razorpay Standard Checkout SDK
       const sdkLoaded = await loadRazorpayCheckoutScript();
@@ -940,6 +952,7 @@ export function CartDrawer({
                         onClick={() => {
                           setPaymentMethod('Razorpay');
                           setFormError('');
+                          void fetchRazorpayStatus().then((fresh) => setRazorpayStatus(fresh));
                         }}
                         aria-pressed={paymentMethod === 'Razorpay'}
                         className={`min-h-[64px] p-3.5 text-left border cursor-pointer transition-colors ${
@@ -1181,26 +1194,37 @@ export function CartDrawer({
                   </a>
                 </div>
 
-                <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="mt-4 space-y-2.5">
                   <button
                     type="button"
-                    onClick={() => onViewInvoice(confirmedOrder)}
-                    className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 bg-[#FFFFFF] border border-[#171717] text-xs font-medium tracking-[0.06em] text-[#171717] hover:bg-[#064E3B] hover:border-[#064E3B] hover:text-[#FFFFFF] cursor-pointer transition-colors"
+                    onClick={() => downloadOrderInvoicePdf(confirmedOrder)}
+                    className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-4 bg-[#FFFFFF] border border-[#171717] text-xs font-semibold tracking-[0.08em] text-[#171717] hover:bg-[#064E3B] hover:border-[#064E3B] hover:text-[#FFFFFF] cursor-pointer transition-colors"
                   >
-                    <FileText className="w-4 h-4" strokeWidth={1.25} aria-hidden="true" />
-                    <span>VIEW GST INVOICE</span>
+                    <Download className="w-4 h-4" strokeWidth={1.6} aria-hidden="true" />
+                    <span>DOWNLOAD PDF INVOICE</span>
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handleClose();
-                      onOpenMyOrders();
-                    }}
-                    className="min-h-[44px] px-4 bg-[#D8C3A5] border border-[#171717] text-[#171717] text-xs font-semibold tracking-[0.06em] cursor-pointer hover:bg-[#171717] hover:text-[#FFFFFF] transition-colors"
-                  >
-                    TRACK IN MY ORDERS
-                  </button>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => onViewInvoice(confirmedOrder)}
+                      className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 bg-[#FFFFFF] border border-[#171717] text-xs font-medium tracking-[0.06em] text-[#171717] hover:bg-[#064E3B] hover:border-[#064E3B] hover:text-[#FFFFFF] cursor-pointer transition-colors"
+                    >
+                      <FileText className="w-4 h-4" strokeWidth={1.25} aria-hidden="true" />
+                      <span>VIEW GST INVOICE</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleClose();
+                        onOpenMyOrders();
+                      }}
+                      className="min-h-[44px] px-4 bg-[#D8C3A5] border border-[#171717] text-[#171717] text-xs font-semibold tracking-[0.06em] cursor-pointer hover:bg-[#171717] hover:text-[#FFFFFF] transition-colors"
+                    >
+                      TRACK IN MY ORDERS
+                    </button>
+                  </div>
                 </div>
               </div>
 

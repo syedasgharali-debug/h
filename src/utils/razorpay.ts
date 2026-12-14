@@ -1,11 +1,17 @@
 import type { Order, ShippingAddress } from '../data/orders';
 
 export interface RazorpayGatewayStatus {
+  ok?: boolean;
   configured: boolean;
+  hasKeyId?: boolean;
+  hasKeySecret?: boolean;
+  hasWebhookSecret?: boolean;
+  keyMode?: 'live' | 'test' | 'unknown';
   mode: 'live' | 'test' | 'unconfigured';
   maskedKeyId: string | null;
   webhookConfigured: boolean;
   missingKeys: string[];
+  vercelEnv?: string;
 }
 
 export interface CreateRazorpayOrderPayload {
@@ -161,17 +167,40 @@ export function loadRazorpayCheckoutScript(): Promise<boolean> {
 
 export async function fetchRazorpayStatus(): Promise<RazorpayGatewayStatus> {
   try {
-    const res = await fetch('/api/razorpay/status', {
+    const res = await fetch(`/api/razorpay/status?_t=${Date.now()}`, {
       method: 'GET',
-      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+      headers: {
+        Accept: 'application/json',
+        'Cache-Control': 'no-cache',
+      },
     });
     if (!res.ok) {
       throw new Error(`HTTP ${res.status}`);
     }
-    return (await res.json()) as RazorpayGatewayStatus;
+    const data = (await res.json()) as Partial<RazorpayGatewayStatus>;
+    const configured = Boolean(data.configured);
+    return {
+      ok: Boolean(data.ok ?? true),
+      configured,
+      hasKeyId: Boolean(data.hasKeyId),
+      hasKeySecret: Boolean(data.hasKeySecret),
+      hasWebhookSecret: Boolean(data.hasWebhookSecret),
+      keyMode: data.keyMode ?? 'unknown',
+      mode: data.mode ?? (configured ? 'live' : 'unconfigured'),
+      maskedKeyId: data.maskedKeyId ?? null,
+      webhookConfigured: Boolean(data.webhookConfigured ?? data.hasWebhookSecret),
+      missingKeys: Array.isArray(data.missingKeys) ? data.missingKeys : [],
+      vercelEnv: data.vercelEnv,
+    };
   } catch {
     return {
+      ok: false,
       configured: false,
+      hasKeyId: false,
+      hasKeySecret: false,
+      hasWebhookSecret: false,
+      keyMode: 'unknown',
       mode: 'unconfigured',
       maskedKeyId: null,
       webhookConfigured: false,
@@ -185,6 +214,7 @@ export async function createRazorpayOrder(
 ): Promise<CreateRazorpayOrderResponse> {
   const res = await fetch('/api/razorpay/create-order', {
     method: 'POST',
+    cache: 'no-store',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify(payload),
   });
@@ -209,6 +239,7 @@ export async function verifyRazorpayPayment(
 ): Promise<VerifyRazorpayPaymentResponse> {
   const res = await fetch('/api/razorpay/verify-payment', {
     method: 'POST',
+    cache: 'no-store',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify(payload),
   });
