@@ -662,7 +662,70 @@ async function notifyOwnerOnce(order: ValidatedOrderPayload): Promise<{
   return { emailSent, whatsappSent };
 }
 
-async function startServer() {
+const ORDER_TOKEN_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours
+
+/**
+ * Signs an authoritative pending order snapshot using server-only RAZORPAY_KEY_SECRET
+ * so verification stays 100% tamper-proof even across serverless cold starts (e.g. Vercel).
+ */
+function signOrderToken(
+  record: { order: ValidatedOrderPayload; amountPaise: number; razorpayOrderId: string },
+  keySecret: string
+): string {
+  const payloadJson = JSON.stringify({
+    order: record.order,
+    amountPaise: record.amountPaise,
+    razorpayOrderId: record.razorpayOrderId,
+    exp: Date.now() + ORDER_TOKEN_TTL_MS,
+  });
+  const payloadB64 = Buffer.from(payloadJson, 'utf8').toString('base64url');
+  const sigHex = crypto.createHmac('sha256', keySecret).update(payloadB64).digest('hex');
+  return `${payloadB64}.${sigHex}`;
+}
+
+function verifyOrderToken(
+  token: string,
+  keySecret: string
+): ServerRazorpayOrderRecord | null {
+  if (!token || typeof token !== 'string') return null;
+  const dotIdx = token.lastIndexOf('.');
+  if (dotIdx <= 0) return null;
+  const payloadB64 = token.slice(0, dotIdx);
+  const sigHex = token.slice(dotIdx + 1);
+  if (!payloadB64 || !sigHex) return null;
+
+  const expectedHex = crypto.createHmac('sha256', keySecret).update(payloadB64).digest('hex');
+  if (!timingSafeHexEqual(expectedHex, sigHex)) return null;
+
+  try {
+    const parsed = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8')) as {
+      order?: ValidatedOrderPayload;
+      amountPaise?: number;
+      razorpayOrderId?: string;
+      exp?: number;
+    };
+    if (
+      !parsed ||
+      !parsed.order ||
+      !parsed.razorpayOrderId ||
+      !Number.isFinite(parsed.amountPaise) ||
+      !Number.isFinite(parsed.exp) ||
+      Date.now() > Number(parsed.exp)
+    ) {
+      return null;
+    }
+    return {
+      order: parsed.order,
+      amountPaise: Number(parsed.amountPaise),
+      razorpayOrderId: parsed.razorpayOrderId,
+      createdAtMs: Date.now(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function createApiApp() {
   const app = express();
   app.set('trust proxy', 1);
 
@@ -962,15 +1025,18 @@ async function startServer() {
         fulfillmentStatus: 'Pending',
       };
 
-      serverOrdersById.set(internalOrderId, {
+      const pendingRecord: ServerRazorpayOrderRecord = {
         order: pendingOrder,
         amountPaise,
         razorpayOrderId: rzpData.id,
         createdAtMs: Date.now(),
-      });
+      };
+      serverOrdersById.set(internalOrderId, pendingRecord);
       serverOrderIdByRzpOrderId.set(rzpData.id, internalOrderId);
 
-      // Return ONLY safe public fields needed to open Razorpay Standard Checkout
+      const orderToken = signOrderToken(pendingRecord, cfg.keySecret);
+
+      // Return ONLY safe public fields + server-signed orderToken (zero secrets exposed)
       res.json({
         ok: true,
         razorpayOrderId: rzpData.id,
@@ -978,6 +1044,7 @@ async function startServer() {
         currency: 'INR',
         keyId: cfg.keyId,
         internalOrderId,
+        orderToken,
       });
     } catch (err) {
       console.error(
@@ -1020,6 +1087,7 @@ async function startServer() {
     const razorpayPaymentId = cleanStr(body?.razorpay_payment_id, 100);
     const razorpaySignature = cleanStr(body?.razorpay_signature, 200);
     const internalOrderId = cleanStr(body?.internalOrderId, 60);
+    const orderToken = typeof body?.orderToken === 'string' ? body.orderToken.trim() : '';
 
     if (!razorpayOrderId || !razorpayPaymentId || !razorpaySignature || !internalOrderId) {
       res.status(400).json({
@@ -1030,7 +1098,20 @@ async function startServer() {
       return;
     }
 
-    const record = serverOrdersById.get(internalOrderId);
+    let record = serverOrdersById.get(internalOrderId);
+    if (!record && orderToken) {
+      const recovered = verifyOrderToken(orderToken, cfg.keySecret);
+      if (
+        recovered &&
+        recovered.order.id === internalOrderId &&
+        recovered.razorpayOrderId === razorpayOrderId
+      ) {
+        record = recovered;
+        serverOrdersById.set(internalOrderId, record);
+        serverOrderIdByRzpOrderId.set(razorpayOrderId, internalOrderId);
+      }
+    }
+
     if (!record || record.razorpayOrderId !== razorpayOrderId) {
       res.status(400).json({
         ok: false,
@@ -1280,6 +1361,12 @@ async function startServer() {
     });
   });
 
+  return app;
+}
+
+async function startServer() {
+  const app = createApiApp();
+
   if (!IS_PROD) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
@@ -1309,7 +1396,9 @@ async function startServer() {
   });
 }
 
-startServer().catch((err) => {
-  console.error('Failed to start GLORYA server:', err);
-  process.exit(1);
-});
+if (!process.env.VERCEL) {
+  startServer().catch((err) => {
+    console.error('Failed to start GLORYA server:', err);
+    process.exit(1);
+  });
+}

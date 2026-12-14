@@ -366,7 +366,7 @@ export function CustomerPortal({
                   onClick={onBackToStore}
                   className="mt-6 min-h-[48px] px-7 bg-[#064E3B] border border-[#064E3B] text-[#FFFFFF] text-xs font-medium tracking-[0.1em] cursor-pointer hover:bg-[#171717] hover:border-[#171717] transition-colors"
                 >
-                  EXPLORE 20 CANDLES
+                  EXPLORE COLLECTION
                 </button>
               </div>
             ) : (

@@ -25,6 +25,7 @@ export interface CreateRazorpayOrderResponse {
   currency?: 'INR';
   keyId?: string;
   internalOrderId?: string;
+  orderToken?: string;
   code?: string;
   missingKeys?: string[];
   error?: string;
@@ -35,6 +36,7 @@ export interface VerifyRazorpayPaymentPayload {
   razorpay_payment_id: string;
   razorpay_signature: string;
   internalOrderId: string;
+  orderToken?: string;
 }
 
 export interface VerifyRazorpayPaymentResponse {

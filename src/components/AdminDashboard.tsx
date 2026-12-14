@@ -813,7 +813,7 @@ export function AdminDashboard({
                           setConfirmDeleteId(null);
                           setProductCollectionFilter('All');
                           setProductSearch('');
-                          showToast('Restored all 20 default GLORYA products.');
+                          showToast('Restored all 10 default GLORYA products.');
                         }}
                         className="min-h-[42px] px-3.5 bg-[#171717] border border-[#171717] text-[#FFFFFF] text-xs font-semibold tracking-[0.08em] uppercase cursor-pointer"
                       >
@@ -834,7 +834,7 @@ export function AdminDashboard({
                       className="min-h-[46px] px-4 bg-[#FFFFFF] border border-[#171717] text-[#171717] text-xs font-semibold tracking-[0.08em] uppercase inline-flex items-center justify-center gap-2 cursor-pointer hover:bg-[#171717] hover:text-[#FFFFFF] transition-colors"
                     >
                       <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.7} />
-                      <span>Restore Default 20 Products</span>
+                      <span>Restore Default 10 Products</span>
                     </button>
                   )}
                   <button

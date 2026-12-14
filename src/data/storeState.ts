@@ -180,9 +180,9 @@ export const COLLECTION_META_MAP: Record<CollectionSlug, CollectionMeta> = {
     title: 'Curated Gift Sets Under ₹499',
     eyebrow: 'CHRISTMAS & WINTER GIFTING · 30% OFF',
     description:
-      'Thoughtful, gift-ready sculptural candles, festive bubble cubes, wooden spice bowls, and keepsake boxes crafted for effortless seasonal gifting under ₹499.',
+      'Thoughtful, gift-ready sculptural candles, festive bubble cubes, sculpted pillars, and keepsake boxes crafted for effortless seasonal gifting under ₹499.',
     bannerImage:
-      CANDLES.find((c) => c.id === 'glorya-11')?.image ?? STUDIO_IMAGERY.winterSculpted,
+      CANDLES.find((c) => c.id === 'glorya-02')?.image ?? STUDIO_IMAGERY.winterSculpted,
     isSpecial: 'gifts-under-499',
   },
   'iced-cafe': {
@@ -212,7 +212,7 @@ export const COLLECTION_META_MAP: Record<CollectionSlug, CollectionMeta> = {
     description:
       'Grounding compositions of Mysore sandalwood, Atlas cedar, roasted spices, evergreen pine, and crushed botanical leaves poured in clean-burning wax.',
     bannerImage:
-      CANDLES.find((c) => c.id === 'glorya-11')?.image ?? STUDIO_IMAGERY.obsidianNoir,
+      CANDLES.find((c) => c.id === 'glorya-03')?.image ?? STUDIO_IMAGERY.obsidianNoir,
     isSpecial: 'woody-botanical',
   },
 };

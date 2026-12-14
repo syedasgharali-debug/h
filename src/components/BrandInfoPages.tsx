@@ -202,8 +202,8 @@ export function OurStoryPage({
               Bring Quiet Light Into Your Space
             </h2>
             <p className="mt-2 font-sans text-sm text-[#D8C3A5] max-w-[54ch]">
-              Explore our complete collection of 20 handcrafted candles or learn how each piece is
-              poured and cared for.
+              Explore our complete collection of {candles.length} handcrafted creations or learn how
+              each piece is poured and cared for.
             </p>
           </div>
           <div className="flex flex-wrap gap-3">

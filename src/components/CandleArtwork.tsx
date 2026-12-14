@@ -53,7 +53,7 @@ export function CandleArtwork({
 
   return (
     <div className={`relative w-full h-full flex flex-col bg-[#D8C3A5] overflow-hidden ${className}`}>
-      {/* Uniform Top Index Bar across all 20 products */}
+      {/* Uniform Top Index Bar across all catalog products */}
       <div className="px-4 py-2.5 bg-[#FFFFFF] border-b border-[#171717] flex items-center justify-between text-[11px] tracking-[0.14em] text-[#171717] tabular-nums shrink-0">
         <span>NO. {candle.number}</span>
         <span className="text-[#064E3B] font-medium">{candle.specs.burnTime}</span>
@@ -76,7 +76,7 @@ export function CandleArtwork({
         )}
       </div>
 
-      {/* Uniform Bottom Spec Bar across all 20 products */}
+      {/* Uniform Bottom Spec Bar across all catalog products */}
       <div className="px-4 py-2.5 bg-[#FFFFFF] border-t border-[#171717] flex items-center justify-between text-[11px] text-[#171717] shrink-0">
         <span className="truncate pr-3">{candle.specs.vessel}</span>
         <span className="tabular-nums shrink-0">{candle.specs.netWeight.split('/')[0].trim()}</span>

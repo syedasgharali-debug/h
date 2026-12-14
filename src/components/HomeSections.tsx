@@ -9,7 +9,8 @@ const GIFTING_BANNER_IMAGE =
   '/src/assets/images/banner_festive_gifting_kraft_1796905139594.jpg';
 
 /* ============================================================================
- * 1. SPLIT-SCREEN 4-SLIDE PRODUCT SHOWCASE HERO CAROUSEL
+ * 1. ZERO-SCROLL 5-SLIDE SPLIT-SCREEN HERO CAROUSEL
+ * 100% of the active slide fits inside the initial viewport (mobile & desktop)
  * ========================================================================== */
 
 interface EditorialHeroProps {
@@ -21,12 +22,8 @@ interface EditorialHeroProps {
 interface HeroSlideConfig {
   id: string;
   eyebrow: string;
-  titleOverride?: string;
   backdropClass: 'bg-[#064E3B]' | 'bg-[#D8C3A5]';
-  story: string;
-  scentNotes: string;
-  waxShort: string;
-  trioIds?: readonly string[];
+  summary: string;
 }
 
 const HERO_SLIDE_CONFIG: readonly HeroSlideConfig[] = [
@@ -34,39 +31,36 @@ const HERO_SLIDE_CONFIG: readonly HeroSlideConfig[] = [
     id: 'glorya-05',
     eyebrow: 'Festive Collection',
     backdropClass: 'bg-[#064E3B]',
-    story:
-      'Hand-poured into a snow-white textured ceramic vessel crowned with miniature Christmas trees, subtle golden detailing, and a crackling wooden wick. Choose from Vanilla, Lavender, or Rose.',
-    scentNotes: 'Vanilla · Lavender · Rose · Crisp Winter Pine',
-    waxShort: 'Pure Soy Wax',
+    summary:
+      'Snow-white textured ceramic vessel crowned with sculpted miniature Christmas trees, subtle golden detailing, and a warm crackling wooden wick.',
   },
   {
     id: 'glorya-06',
     eyebrow: 'Sculptural Collection',
     backdropClass: 'bg-[#D8C3A5]',
-    story:
-      'Hand-molded pink lotus blossoms and gold-veined lily pads suspended in translucent teal gel wax inside a reusable brushed-gold bowl with dual braided cotton wicks.',
-    scentNotes: 'Water Lily · Pink Lotus · White Tea · Bergamot',
-    waxShort: 'Gel & Soy Wax',
+    summary:
+      'Hand-molded pink lotus blossoms and gold-veined lily pads suspended in translucent teal gel wax inside a reusable brushed-gold bowl.',
   },
   {
     id: 'glorya-07',
     eyebrow: 'Festive Gift Collection',
     backdropClass: 'bg-[#064E3B]',
-    story:
-      'Five hand-sculpted festive mithai delicacies gilded with silver leaf and scattered rose petals on a reusable scalloped brushed-gold tray with five individual cotton wicks.',
-    scentNotes: 'Saffron · Green Cardamom · Damask Rose · Sandalwood',
-    waxShort: 'Pure Soy Blend',
+    summary:
+      'Five hand-sculpted festive mithai delicacies gilded with silver leaf and scattered rose petals on a reusable scalloped brushed-gold tray.',
   },
   {
     id: 'glorya-08',
     eyebrow: 'Sculptural Café Series',
-    titleOverride: 'The Artisanal Iced Café Trio',
     backdropClass: 'bg-[#D8C3A5]',
-    story:
-      'Handcrafted Ice Coffee Latte, Ice Blueberry Milk, and Ice Matcha Latte poured with translucent gel ice cubes and marbled cream wax in heavy-base clear glass tumblers.',
-    scentNotes: 'Arabica Espresso · Wild Blueberry Cream · Uji Matcha',
-    waxShort: 'Gel & Cream Wax',
-    trioIds: ['glorya-08', 'glorya-09', 'glorya-10'],
+    summary:
+      'Realistic iced espresso latte candle poured with marbled cream wax and translucent mineral gel ice cubes in a heavy-base clear glass tumbler.',
+  },
+  {
+    id: 'glorya-01',
+    eyebrow: 'Sculptural Gift Set',
+    backdropClass: 'bg-[#064E3B]',
+    summary:
+      'Four hand-poured pastel mini bubble candles presented in a clear keepsake ribboned gift box — ready for celebrations and effortless gifting.',
   },
 ] as const;
 
@@ -75,19 +69,53 @@ export function EditorialHero({
   onShopNow,
   onSelectCandle,
 }: EditorialHeroProps) {
-  const slides = HERO_SLIDE_CONFIG.map((cfg, idx) => ({
-    ...cfg,
-    candle: candles.find((c) => c.id === cfg.id) ?? candles[idx] ?? candles[0],
-  })).filter((s) => Boolean(s.candle));
+  const configuredSlides = HERO_SLIDE_CONFIG.map((cfg) => {
+    const candle = candles.find((c) => c.id === cfg.id);
+    if (!candle) return null;
+    return {
+      id: candle.id,
+      eyebrow: String(candle.collection || cfg.eyebrow),
+      backdropClass: cfg.backdropClass as 'bg-[#064E3B]' | 'bg-[#D8C3A5]',
+      summary: candle.shortSummary || cfg.summary,
+      candle,
+    };
+  }).filter((s): s is NonNullable<typeof s> => s !== null);
+
+  // Fallback safely if an admin removed all 5 featured candles
+  const slides =
+    configuredSlides.length > 0
+      ? configuredSlides
+      : candles.slice(0, 5).map((candle, idx) => ({
+          id: candle.id,
+          eyebrow: candle.collection,
+          backdropClass: (idx % 2 === 0 ? 'bg-[#064E3B]' : 'bg-[#D8C3A5]') as
+            | 'bg-[#064E3B]'
+            | 'bg-[#D8C3A5]',
+          summary: candle.shortSummary || candle.tagline,
+          candle,
+        }));
 
   const [activeIndex, setActiveIndex] = useState(0);
-  const [selectedTrioId, setSelectedTrioId] = useState<string>('glorya-08');
   const [isPaused, setIsPaused] = useState(false);
   const touchStartX = useRef<number | null>(null);
 
   const slideCount = slides.length;
-  const goNext = () => setActiveIndex((prev) => (prev + 1) % slideCount);
-  const goPrev = () => setActiveIndex((prev) => (prev - 1 + slideCount) % slideCount);
+  const safeIndex = slideCount > 0 ? activeIndex % slideCount : 0;
+
+  useEffect(() => {
+    if (activeIndex >= slideCount && slideCount > 0) {
+      setActiveIndex(0);
+    }
+  }, [activeIndex, slideCount]);
+
+  const goNext = () => {
+    if (slideCount <= 1) return;
+    setActiveIndex((prev) => (prev + 1) % slideCount);
+  };
+  const goPrev = () => {
+    if (slideCount <= 1) return;
+    setActiveIndex((prev) => (prev - 1 + slideCount) % slideCount);
+  };
 
   useEffect(() => {
     if (isPaused || slideCount <= 1) return;
@@ -97,20 +125,10 @@ export function EditorialHero({
     return () => window.clearInterval(timer);
   }, [isPaused, slideCount]);
 
-  const activeSlide = slides[activeIndex] ?? slides[0];
-  if (!activeSlide || !activeSlide.candle) return null;
+  const activeSlide = slides[safeIndex];
+  if (!activeSlide) return null;
 
-  const trioCandles = activeSlide.trioIds
-    ? activeSlide.trioIds
-        .map((id) => candles.find((c) => c.id === id))
-        .filter((c): c is ManagedCandle => Boolean(c))
-    : [];
-
-  const activeCandle =
-    trioCandles.length > 0
-      ? trioCandles.find((c) => c.id === selectedTrioId) ?? activeSlide.candle
-      : activeSlide.candle;
-
+  const activeCandle = activeSlide.candle;
   const originalPrice = activeCandle.originalPrice;
   const hasSale = typeof originalPrice === 'number' && originalPrice > activeCandle.price;
   const discountPct =
@@ -119,6 +137,8 @@ export function EditorialHero({
       : 0;
 
   const primaryWeight = activeCandle.specs.netWeight.split('/')[0].trim();
+  const formattedSlideIndex = String(safeIndex + 1).padStart(2, '0');
+  const formattedSlideTotal = String(slideCount).padStart(2, '0');
 
   return (
     <section
@@ -136,7 +156,7 @@ export function EditorialHero({
         if (touchStartX.current !== null) {
           const endX = e.changedTouches[0]?.clientX ?? touchStartX.current;
           const deltaX = endX - touchStartX.current;
-          if (Math.abs(deltaX) > 45) {
+          if (Math.abs(deltaX) > 40) {
             if (deltaX < 0) goNext();
             else goPrev();
           }
@@ -144,18 +164,18 @@ export function EditorialHero({
         }
         setIsPaused(false);
       }}
-      className="relative w-full bg-[#FFFFFF] text-[#171717] border-b border-[#171717]"
+      className="relative w-full h-[calc(100dvh-104px)] sm:h-[calc(100dvh-110px)] min-h-[520px] max-h-[820px] bg-[#FFFFFF] text-[#171717] border-b border-[#171717] overflow-hidden"
     >
-      <div className="max-w-[1440px] mx-auto grid grid-cols-1 lg:grid-cols-12 items-stretch">
-        {/* LEFT SIDE (lg:col-span-6) — Pure, Unobstructed Visual Stage (Zero overlays, zero gradients) */}
+      <div className="max-w-[1440px] mx-auto h-full flex flex-col lg:grid lg:grid-cols-12 overflow-hidden">
+        {/* IMAGE STAGE: Top 44% on Mobile | Left 50% (lg:col-span-6) Full-Height on Desktop */}
         <div
-          className={`lg:col-span-6 ${activeSlide.backdropClass} border-b lg:border-b-0 border-[#171717] flex items-center justify-center overflow-hidden`}
+          className={`relative h-[44%] lg:h-full lg:col-span-6 shrink-0 ${activeSlide.backdropClass} flex items-center justify-center overflow-hidden`}
         >
           <button
             type="button"
             onClick={() => onSelectCandle(activeCandle)}
             aria-label={`View ${activeCandle.name} product details`}
-            className="block w-full h-[280px] sm:h-[360px] lg:h-[580px] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#171717]"
+            className="block w-full h-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#171717]"
           >
             {activeCandle.image ? (
               <img
@@ -165,135 +185,185 @@ export function EditorialHero({
                 className="w-full h-full object-cover object-center"
               />
             ) : (
-              <div className="w-full h-full flex items-center justify-center p-6">
+              <div className="w-full h-full flex items-center justify-center p-4">
                 <CandleArtwork candle={activeCandle} fit="contain" />
               </div>
             )}
           </button>
+
+          {/* Compact Mobile Quick-Tap Arrows (36x36px, zero gradients/shadows) */}
+          {slideCount > 1 && (
+            <>
+              <button
+                type="button"
+                onClick={goPrev}
+                aria-label="Previous featured candle"
+                className="lg:hidden absolute left-2.5 top-1/2 -translate-y-1/2 w-9 h-9 bg-[#FFFFFF] border border-[#171717] text-[#171717] flex items-center justify-center cursor-pointer active:bg-[#064E3B] active:text-[#FFFFFF] transition-colors"
+              >
+                <ChevronLeft className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={goNext}
+                aria-label="Next featured candle"
+                className="lg:hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-9 h-9 bg-[#FFFFFF] border border-[#171717] text-[#171717] flex items-center justify-center cursor-pointer active:bg-[#064E3B] active:text-[#FFFFFF] transition-colors"
+              >
+                <ChevronRight className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            </>
+          )}
         </div>
 
-        {/* RIGHT SIDE (lg:col-span-6 bg-[#FFFFFF]) — Editorial Product Details & Navigation */}
-        <div className="lg:col-span-6 bg-[#FFFFFF] lg:border-l lg:border-[#171717] p-6 sm:p-10 lg:p-14 flex flex-col justify-between gap-7 min-w-0">
-          <div className="space-y-4">
-            {/* Collection Eyebrow */}
-            <p className="font-sans text-xs font-semibold tracking-[0.2em] uppercase text-[#064E3B]">
+        {/* EDITORIAL DETAILS STAGE: Bottom 56% on Mobile | Right 50% (lg:col-span-6) on Desktop */}
+        <div className="h-[56%] lg:h-full lg:col-span-6 bg-[#FFFFFF] border-t lg:border-t-0 lg:border-l border-[#171717] px-4 py-3 sm:px-8 sm:py-5 lg:p-10 xl:p-12 flex flex-col justify-between overflow-hidden min-w-0">
+          {/* Top Row: Collection Eyebrow + Slide Counter */}
+          <div className="flex items-center justify-between gap-3 shrink-0">
+            <p className="font-sans text-[10px] sm:text-xs font-semibold tracking-[0.18em] uppercase text-[#064E3B] truncate">
               {activeSlide.eyebrow}
             </p>
+            <span className="font-sans text-[11px] sm:text-xs font-semibold tracking-[0.14em] text-[#171717] tabular-nums shrink-0">
+              <span className="text-[#064E3B]">{formattedSlideIndex}</span>
+              <span className="mx-1">/</span>
+              <span>{formattedSlideTotal}</span>
+            </span>
+          </div>
 
-            {/* Large Serif Product Title */}
+          {/* Center Editorial Block */}
+          <div className="flex-1 flex flex-col justify-center min-h-0 py-1.5 sm:py-3 lg:py-4">
             <h1
-              className="font-serif font-semibold text-3xl sm:text-4xl lg:text-5xl leading-[1.08] tracking-tight text-[#171717]"
+              className="font-serif font-semibold text-[22px] sm:text-3xl lg:text-4xl xl:text-[48px] leading-[1.08] tracking-tight text-[#171717] line-clamp-2"
               style={{ textWrap: 'balance' }}
             >
-              {activeSlide.titleOverride ?? activeCandle.name}
+              {activeCandle.name}
             </h1>
 
-            {/* Curated Story & Scent Notes */}
-            <p className="font-sans text-sm sm:text-base leading-[1.65] text-[#171717] max-w-xl">
-              {activeSlide.story}
+            <p className="mt-1.5 sm:mt-3 font-sans text-xs sm:text-sm lg:text-[15px] leading-[1.45] sm:leading-[1.6] text-[#171717] line-clamp-2 max-w-xl">
+              {activeSlide.summary}
             </p>
 
-            <p className="font-sans text-xs font-semibold tracking-[0.06em] text-[#064E3B]">
-              Scent Notes: <span className="font-normal text-[#171717]">{activeSlide.scentNotes}</span>
-            </p>
-
-            {/* Slide 04 Interactive Trio Switcher (Ice Coffee Latte / Ice Blueberry Milk / Ice Matcha Latte) */}
-            {trioCandles.length > 0 && (
-              <div className="flex flex-wrap gap-2 pt-1">
-                {trioCandles.map((trioItem) => {
-                  const selected = trioItem.id === activeCandle.id;
-                  return (
-                    <button
-                      key={trioItem.id}
-                      type="button"
-                      onClick={() => setSelectedTrioId(trioItem.id)}
-                      aria-pressed={selected}
-                      className={`min-h-[34px] px-3 border font-sans text-[11px] font-semibold tracking-[0.04em] cursor-pointer transition-colors ${
-                        selected
-                          ? 'bg-[#064E3B] border-[#064E3B] text-[#FFFFFF]'
-                          : 'bg-[#FFFFFF] border-[#171717] text-[#171717] hover:bg-[#D8C3A5]'
-                      }`}
-                    >
-                      {trioItem.name.replace(' Candle', '')}
-                    </button>
-                  );
-                })}
+            {/* Mobile Compact Price & Burn Time Strip */}
+            <div className="lg:hidden mt-2.5 sm:mt-3.5 border border-[#171717] grid grid-cols-12 bg-[#FFFFFF]">
+              <div className="col-span-7 px-2.5 py-1.5 sm:px-3 sm:py-2 bg-[#D8C3A5] border-r border-[#171717] flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 tabular-nums">
+                <span className="font-sans text-sm sm:text-base font-semibold text-[#171717]">
+                  {formatINR(activeCandle.price)}
+                </span>
+                {hasSale && originalPrice && (
+                  <span className="font-sans text-[11px] text-[#171717]/65 line-through">
+                    {formatINR(originalPrice)}
+                  </span>
+                )}
+                {hasSale && discountPct > 0 && (
+                  <span className="font-sans text-[10px] font-semibold tracking-[0.06em] uppercase text-[#064E3B]">
+                    {discountPct}% OFF
+                  </span>
+                )}
               </div>
-            )}
+              <div className="col-span-5 px-2.5 py-1.5 sm:px-3 sm:py-2 flex flex-col justify-center min-w-0">
+                <span className="font-sans text-[9px] font-semibold tracking-[0.12em] uppercase text-[#064E3B] leading-none">
+                  Burn Time
+                </span>
+                <span className="mt-0.5 font-sans text-[11px] sm:text-xs font-semibold text-[#171717] tabular-nums truncate">
+                  {activeCandle.specs.burnTime}
+                </span>
+              </div>
+            </div>
 
-            {/* Key Quick-Specs Strip (Burn Time · Wax Type · Weight · Price) */}
-            <dl className="pt-2 grid grid-cols-2 sm:grid-cols-4 border border-[#171717] bg-[#FFFFFF]">
-              <div className="p-3 border-b sm:border-b-0 border-r border-[#171717]">
-                <dt className="font-sans text-[10px] font-semibold tracking-[0.12em] uppercase text-[#064E3B]">
+            {/* Desktop Key Specs Strip (Burn Time · Weight · Price) */}
+            <dl className="hidden lg:grid lg:grid-cols-3 mt-5 border border-[#171717] bg-[#FFFFFF]">
+              <div className="p-3.5 border-r border-[#171717]">
+                <dt className="font-sans text-[10px] font-semibold tracking-[0.14em] uppercase text-[#064E3B]">
                   Burn Time
                 </dt>
-                <dd className="mt-1 font-sans text-xs sm:text-[13px] font-semibold text-[#171717] tabular-nums">
+                <dd className="mt-1 font-sans text-sm font-semibold text-[#171717] tabular-nums">
                   {activeCandle.specs.burnTime}
                 </dd>
               </div>
-              <div className="p-3 border-b sm:border-b-0 sm:border-r border-[#171717]">
-                <dt className="font-sans text-[10px] font-semibold tracking-[0.12em] uppercase text-[#064E3B]">
-                  Wax Type
+              <div className="p-3.5 border-r border-[#171717]">
+                <dt className="font-sans text-[10px] font-semibold tracking-[0.14em] uppercase text-[#064E3B]">
+                  Net Weight
                 </dt>
-                <dd className="mt-1 font-sans text-xs sm:text-[13px] font-semibold text-[#171717]">
-                  {activeSlide.waxShort}
-                </dd>
-              </div>
-              <div className="p-3 border-r border-[#171717]">
-                <dt className="font-sans text-[10px] font-semibold tracking-[0.12em] uppercase text-[#064E3B]">
-                  Weight
-                </dt>
-                <dd className="mt-1 font-sans text-xs sm:text-[13px] font-semibold text-[#171717] tabular-nums">
+                <dd className="mt-1 font-sans text-sm font-semibold text-[#171717] tabular-nums">
                   {primaryWeight}
                 </dd>
               </div>
-              <div className="p-3 bg-[#D8C3A5]">
-                <dt className="font-sans text-[10px] font-semibold tracking-[0.12em] uppercase text-[#064E3B]">
+              <div className="p-3.5 bg-[#D8C3A5]">
+                <dt className="font-sans text-[10px] font-semibold tracking-[0.14em] uppercase text-[#064E3B]">
                   Price {hasSale && discountPct > 0 ? `(${discountPct}% OFF)` : ''}
                 </dt>
                 <dd className="mt-1 flex flex-wrap items-baseline gap-1.5 tabular-nums">
+                  <span className="font-sans text-base font-semibold text-[#171717]">
+                    {formatINR(activeCandle.price)}
+                  </span>
                   {hasSale && originalPrice && (
-                    <span className="font-sans text-[11px] text-[#171717]/65 line-through">
+                    <span className="font-sans text-xs text-[#171717]/65 line-through">
                       {formatINR(originalPrice)}
                     </span>
                   )}
-                  <span className="font-sans text-sm sm:text-[15px] font-semibold text-[#171717]">
-                    {formatINR(activeCandle.price)}
-                  </span>
                 </dd>
               </div>
             </dl>
 
-            {/* Dual Action Buttons */}
-            <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            {/* Desktop Dual Action Buttons */}
+            <div className="hidden lg:flex items-center gap-3 mt-6">
               <button
                 type="button"
                 onClick={() => onSelectCandle(activeCandle)}
-                className="min-h-[48px] px-7 bg-[#064E3B] border border-[#064E3B] text-[#FFFFFF] font-sans text-xs font-semibold tracking-[0.12em] uppercase inline-flex items-center justify-center gap-2 cursor-pointer hover:bg-[#171717] hover:border-[#171717] transition-colors whitespace-nowrap"
+                className="min-h-[46px] px-7 bg-[#064E3B] border border-[#064E3B] text-[#FFFFFF] font-sans text-xs font-semibold tracking-[0.12em] uppercase inline-flex items-center justify-center gap-2 cursor-pointer hover:bg-[#171717] hover:border-[#171717] transition-colors whitespace-nowrap"
               >
-                <span>View Product Details</span>
+                <span>Shop This Piece</span>
                 <ArrowRight className="w-3.5 h-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
               </button>
 
               <button
                 type="button"
                 onClick={onShopNow}
-                className="min-h-[48px] px-7 bg-[#FFFFFF] border border-[#171717] text-[#171717] font-sans text-xs font-semibold tracking-[0.12em] uppercase inline-flex items-center justify-center cursor-pointer hover:bg-[#171717] hover:text-[#FFFFFF] transition-colors whitespace-nowrap"
+                className="min-h-[46px] px-6 bg-[#FFFFFF] border border-[#171717] text-[#171717] font-sans text-xs font-semibold tracking-[0.12em] uppercase inline-flex items-center justify-center cursor-pointer hover:bg-[#171717] hover:text-[#FFFFFF] transition-colors whitespace-nowrap"
               >
-                Explore All {candles.length} Candles
+                View All Candles
               </button>
             </div>
           </div>
 
-          {/* Bottom Carousel Controls: Prev / Next + Clickable 01 / 04 Counter + 4 Horizontal Indicator Bars */}
-          <div className="pt-5 border-t border-[#171717] space-y-3.5">
-            <div className="flex items-center justify-between gap-3">
+          {/* Bottom Controls: Pinned Cleanly at Bottom on Both Mobile & Desktop */}
+          <div className="shrink-0 space-y-2 lg:space-y-3 lg:pt-4 lg:border-t lg:border-[#171717]">
+            {/* Mobile Action Row: View & Buy + Prev / Next */}
+            <div className="flex lg:hidden items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => onSelectCandle(activeCandle)}
+                className="flex-1 min-h-[42px] px-3 bg-[#064E3B] border border-[#064E3B] text-[#FFFFFF] font-sans text-[11px] font-semibold tracking-[0.12em] uppercase inline-flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[#171717] hover:border-[#171717] transition-colors whitespace-nowrap"
+              >
+                <span>View &amp; Buy</span>
+                <ArrowRight className="w-3.5 h-3.5 shrink-0" strokeWidth={1.7} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={goPrev}
+                aria-label="Previous slide"
+                className="min-h-[42px] px-2.5 border border-[#171717] bg-[#FFFFFF] text-[#171717] font-sans text-[11px] font-semibold tracking-[0.06em] uppercase inline-flex items-center justify-center gap-1 cursor-pointer active:bg-[#064E3B] active:text-[#FFFFFF] transition-colors shrink-0"
+              >
+                <ChevronLeft className="w-3.5 h-3.5 shrink-0" strokeWidth={1.7} aria-hidden="true" />
+                <span>Prev</span>
+              </button>
+              <button
+                type="button"
+                onClick={goNext}
+                aria-label="Next slide"
+                className="min-h-[42px] px-2.5 border border-[#171717] bg-[#FFFFFF] text-[#171717] font-sans text-[11px] font-semibold tracking-[0.06em] uppercase inline-flex items-center justify-center gap-1 cursor-pointer active:bg-[#064E3B] active:text-[#FFFFFF] transition-colors shrink-0"
+              >
+                <span>Next</span>
+                <ChevronRight className="w-3.5 h-3.5 shrink-0" strokeWidth={1.7} aria-hidden="true" />
+              </button>
+            </div>
+
+            {/* Desktop Prev / Next + Live Catalog Link */}
+            <div className="hidden lg:flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={goPrev}
                   aria-label="Previous slide"
-                  className="min-h-[44px] px-4 border border-[#171717] bg-[#FFFFFF] text-[#171717] font-sans text-xs font-semibold tracking-[0.1em] uppercase inline-flex items-center gap-1.5 cursor-pointer hover:bg-[#064E3B] hover:border-[#064E3B] hover:text-[#FFFFFF] transition-colors"
+                  className="min-h-[40px] px-4 border border-[#171717] bg-[#FFFFFF] text-[#171717] font-sans text-xs font-semibold tracking-[0.1em] uppercase inline-flex items-center gap-1.5 cursor-pointer hover:bg-[#064E3B] hover:border-[#064E3B] hover:text-[#FFFFFF] transition-colors"
                 >
                   <ChevronLeft className="w-4 h-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
                   <span>Prev</span>
@@ -302,42 +372,36 @@ export function EditorialHero({
                   type="button"
                   onClick={goNext}
                   aria-label="Next slide"
-                  className="min-h-[44px] px-4 border border-[#171717] bg-[#FFFFFF] text-[#171717] font-sans text-xs font-semibold tracking-[0.1em] uppercase inline-flex items-center gap-1.5 cursor-pointer hover:bg-[#064E3B] hover:border-[#064E3B] hover:text-[#FFFFFF] transition-colors"
+                  className="min-h-[40px] px-4 border border-[#171717] bg-[#FFFFFF] text-[#171717] font-sans text-xs font-semibold tracking-[0.1em] uppercase inline-flex items-center gap-1.5 cursor-pointer hover:bg-[#064E3B] hover:border-[#064E3B] hover:text-[#FFFFFF] transition-colors"
                 >
                   <span>Next</span>
                   <ChevronRight className="w-4 h-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
                 </button>
               </div>
 
-              <button
-                type="button"
-                onClick={goNext}
-                aria-label={`Slide 0${activeIndex + 1} of 0${slideCount}. Click to advance to next slide`}
-                className="min-h-[44px] px-3 border border-[#171717] bg-[#FFFFFF] font-sans text-xs font-semibold tracking-[0.14em] text-[#171717] tabular-nums cursor-pointer hover:bg-[#D8C3A5] transition-colors"
-              >
-                <span className="text-[#064E3B]">0{activeIndex + 1}</span>
-                <span className="mx-1 text-[#171717]">/</span>
-                <span>0{slideCount}</span>
-              </button>
+              <span className="font-sans text-[11px] font-semibold tracking-[0.12em] uppercase text-[#171717] tabular-nums">
+                {candles.length} Handcrafted Creations
+              </span>
             </div>
 
-            {/* 4 Horizontal Indicator Bars (#064E3B active, #D8C3A5 inactive) */}
+            {/* 5-Segment Horizontal Progress Bar (#064E3B active, #D8C3A5 inactive) */}
             <div
               role="tablist"
               aria-label="Choose featured product slide"
-              className="grid grid-cols-4 gap-2"
+              className="grid gap-1.5 sm:gap-2"
+              style={{ gridTemplateColumns: `repeat(${slideCount}, minmax(0, 1fr))` }}
             >
               {slides.map((slide, idx) => {
-                const isCurrent = idx === activeIndex;
+                const isCurrent = idx === safeIndex;
                 return (
                   <button
                     key={slide.id}
                     type="button"
                     role="tab"
                     aria-selected={isCurrent}
-                    aria-label={`Go to slide 0${idx + 1}: ${slide.titleOverride ?? slide.candle.name}`}
+                    aria-label={`Go to slide ${idx + 1}: ${slide.candle.name}`}
                     onClick={() => setActiveIndex(idx)}
-                    className="py-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#064E3B]"
+                    className="py-1 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#064E3B]"
                   >
                     <span
                       className={`block w-full h-1.5 transition-colors ${
@@ -366,7 +430,7 @@ interface MostLovedSectionProps {
   onViewAll: () => void;
 }
 
-const MOST_LOVED_IDS = ['glorya-15', 'glorya-08', 'glorya-07', 'glorya-11'] as const;
+const MOST_LOVED_IDS = ['glorya-05', 'glorya-08', 'glorya-07', 'glorya-06'] as const;
 
 export function MostLovedSection({
   candles,
@@ -575,7 +639,7 @@ export function FeaturedProductSpotlights({
   onSelectCandle,
   onAddToCart,
 }: FeaturedProductSpotlightsProps) {
-  const spotlightOne = candles.find((c) => c.id === 'glorya-15') ?? candles[0];
+  const spotlightOne = candles.find((c) => c.id === 'glorya-05') ?? candles[0];
   const spotlightTwo = candles.find((c) => c.id === 'glorya-06') ?? candles[5] ?? candles[1];
 
   return (
@@ -615,7 +679,7 @@ interface PremiumGiftingSectionProps {
   onNavigateGifts: () => void;
 }
 
-const GIFTING_CORNER_IDS = ['glorya-11', 'glorya-05', 'glorya-04', 'glorya-01'] as const;
+const GIFTING_CORNER_IDS = ['glorya-02', 'glorya-05', 'glorya-04', 'glorya-01'] as const;
 
 export function PremiumGiftingSection({
   candles,
@@ -626,7 +690,9 @@ export function PremiumGiftingSection({
   const curated = GIFTING_CORNER_IDS.map((id) => candles.find((c) => c.id === id)).filter(
     (c): c is ManagedCandle => Boolean(c)
   );
-  const displayCandles = curated.length === 4 ? curated : candles.filter((c) => c.price <= 499).slice(0, 4);
+  const under499 = candles.filter((c) => c.price <= 499).slice(0, 4);
+  const displayCandles =
+    curated.length === 4 ? curated : under499.length > 0 ? under499 : candles.slice(0, 4);
 
   return (
     <section
@@ -697,8 +763,8 @@ export function ShopByCollectionSection({
     {
       slug: 'festive',
       title: 'Festive Collection',
-      subtitle: 'Holiday Bowls, Holly Cubes & Winter Editions',
-      candle: byId('glorya-12') ?? byId('glorya-05'),
+      subtitle: 'Winter Vessels, Mithai Sets & Seasonal Editions',
+      candle: byId('glorya-05') ?? byId('glorya-07'),
     },
     {
       slug: 'sculptural',
@@ -715,8 +781,8 @@ export function ShopByCollectionSection({
     {
       slug: 'woody-botanical',
       title: 'Woody & Botanical',
-      subtitle: 'Spiced Woods, Pine & Crushed Herbs',
-      candle: byId('glorya-11') ?? byId('glorya-13'),
+      subtitle: 'Spiced Woods, Matcha & Botanical Notes',
+      candle: byId('glorya-10') ?? byId('glorya-03'),
     },
   ];
 

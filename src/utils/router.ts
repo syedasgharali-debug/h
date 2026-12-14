@@ -188,8 +188,7 @@ export function getRouteSeoMeta(
     case 'shop':
       return {
         title: 'Shop All Candles — GLORYA Luxury Home Fragrance',
-        description:
-          'Browse the complete collection of 20 handcrafted GLORYA scented candles, sculptural pillars, ceramic vessels, and curated gift sets.',
+        description: `Browse the complete collection of ${candles.length} handcrafted GLORYA scented candles, sculptural pillars, ceramic vessels, and curated gift sets.`,
         canonicalPath: '/shop',
       };
     case 'collection': {
