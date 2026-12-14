@@ -211,16 +211,24 @@ function formatINR(amount) {
 }
 
 /**
- * Reads an environment variable strictly from runtime process.env,
- * trimming whitespace and accidental wrapping quotes.
+ * Cleans an environment variable value (trims whitespace and accidental wrapping quotes).
  */
-function readEnvTrimmed(...names) {
+function cleanEnvValue(raw) {
+  if (typeof raw !== 'string') return '';
+  return raw.trim().replace(/^["']|["']$/g, '').trim();
+}
+
+/**
+ * Case-insensitive, whitespace/punctuation-tolerant environment variable reader.
+ * Handles exact keys first, then normalized keys (e.g. lowercase or accidental spaces in key names).
+ */
+function readEnvNormalized(normalizedMap, ...names) {
   for (const name of names) {
-    const raw = process.env[name];
-    if (typeof raw === 'string') {
-      const cleaned = raw.trim().replace(/^["']|["']$/g, '').trim();
-      if (cleaned.length > 0) return cleaned;
-    }
+    const exact = cleanEnvValue(process.env[name]);
+    if (exact) return exact;
+    const norm = name.trim().toUpperCase().replace(/[^A-Z0-9]+/g, '_');
+    const found = normalizedMap.get(norm);
+    if (found) return found;
   }
   return '';
 }
@@ -231,21 +239,65 @@ function readEnvTrimmed(...names) {
  * Checkout requires ONLY RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET (not webhook secret).
  */
 export function getRazorpayServerConfig() {
-  const keyId = readEnvTrimmed(
+  const normalizedEnv = new Map();
+  const detectedRazorpayEnvVars = [];
+
+  for (const [rawKey, rawVal] of Object.entries(process.env)) {
+    const cleanedVal = cleanEnvValue(rawVal);
+    if (/razor|rzp/i.test(rawKey)) {
+      detectedRazorpayEnvVars.push(rawKey);
+    }
+    if (!cleanedVal) continue;
+    const normKey = rawKey.trim().toUpperCase().replace(/[^A-Z0-9]+/g, '_');
+    if (!normalizedEnv.has(normKey)) {
+      normalizedEnv.set(normKey, cleanedVal);
+    }
+  }
+
+  let keyId = readEnvNormalized(
+    normalizedEnv,
     'RAZORPAY_KEY_ID',
+    'RAZORPAY_API_KEY',
+    'RAZORPAY_LIVE_KEY_ID',
+    'RAZORPAY_TEST_KEY_ID',
     'RAZORPAY_KEY',
+    'RZP_KEY_ID',
+    'RZP_LIVE_KEY_ID',
     'NEXT_PUBLIC_RAZORPAY_KEY_ID',
     'VITE_RAZORPAY_KEY_ID'
   );
-  const keySecret = readEnvTrimmed(
+  let keySecret = readEnvNormalized(
+    normalizedEnv,
     'RAZORPAY_KEY_SECRET',
+    'RAZORPAY_API_SECRET',
+    'RAZORPAY_LIVE_KEY_SECRET',
+    'RAZORPAY_TEST_KEY_SECRET',
     'RAZORPAY_SECRET',
-    'RAZORPAY_SECRET_KEY'
+    'RAZORPAY_SECRET_KEY',
+    'RZP_KEY_SECRET',
+    'RZP_SECRET'
   );
-  const webhookSecret = readEnvTrimmed(
+  let webhookSecret = readEnvNormalized(
+    normalizedEnv,
     'RAZORPAY_WEBHOOK_SECRET',
-    'RAZORPAY_WEBHOOK_KEY'
+    'RAZORPAY_WEBHOOK_KEY',
+    'RZP_WEBHOOK_SECRET',
+    'WEBHOOK_SECRET'
   );
+
+  // Smart fallback across any RAZORPAY/RZP-named env vars if custom naming was used
+  if (!keyId || !keySecret || !webhookSecret) {
+    for (const [normKey, val] of normalizedEnv.entries()) {
+      if (!/RAZOR|RZP/.test(normKey)) continue;
+      if (!keyId && (val.startsWith('rzp_live_') || val.startsWith('rzp_test_'))) {
+        keyId = val;
+      } else if (!webhookSecret && normKey.includes('WEBHOOK')) {
+        webhookSecret = val;
+      } else if (!keySecret && normKey.includes('SECRET') && !normKey.includes('WEBHOOK')) {
+        keySecret = val;
+      }
+    }
+  }
 
   const hasKeyId = Boolean(keyId);
   const hasKeySecret = Boolean(keySecret);
@@ -292,6 +344,9 @@ export function getRazorpayServerConfig() {
     webhookConfigured: hasWebhookSecret,
     missingKeys,
     vercelEnv: process.env.VERCEL_ENV || process.env.NODE_ENV || 'unknown',
+    vercelUrl: process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL || null,
+    gitCommit: process.env.VERCEL_GIT_COMMIT_SHA ? process.env.VERCEL_GIT_COMMIT_SHA.slice(0, 7) : null,
+    detectedRazorpayEnvVars,
   };
 }
 
@@ -772,6 +827,9 @@ export async function handleRazorpayStatus(req, res) {
     webhookConfigured: cfg.webhookConfigured,
     missingKeys: cfg.missingKeys,
     vercelEnv: cfg.vercelEnv,
+    vercelUrl: cfg.vercelUrl,
+    gitCommit: cfg.gitCommit,
+    detectedRazorpayEnvVars: cfg.detectedRazorpayEnvVars,
   });
 }
 
