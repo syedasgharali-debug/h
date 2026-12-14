@@ -14,6 +14,7 @@ import {
   applyProductOverrides,
   CollectionSlug,
   ContactInquiry,
+  DEFAULT_FEATURED_PRODUCT_IDS,
   loadCustomProducts,
   loadDeletedProductIds,
   loadInquiries,
@@ -564,6 +565,25 @@ export default function App() {
     });
   };
 
+  const handleResetOrders = () => {
+    setOrders([]);
+    saveOrders([]);
+  };
+
+  const handleRestoreDefaultCatalog = () => {
+    setProductOverrides({});
+    saveProductOverrides({});
+    setCustomProducts([]);
+    saveCustomProducts([]);
+    setDeletedProductIds([]);
+    saveDeletedProductIds([]);
+    setSiteContent((prev) => {
+      const next = { ...prev, featuredProductIds: DEFAULT_FEATURED_PRODUCT_IDS };
+      saveSiteContent(next);
+      return next;
+    });
+  };
+
   const handleUpdateProductOverride = (
     candleId: string,
     patch: Partial<ProductOverride>
@@ -732,8 +752,10 @@ export default function App() {
           onLogin={handleAdminLogin}
           onLogout={handleAdminLogout}
           onUpdateOrder={handleUpdateOrder}
+          onResetOrders={handleResetOrders}
           onSaveProduct={handleSaveProduct}
           onDeleteProduct={handleDeleteProduct}
+          onRestoreDefaultCatalog={handleRestoreDefaultCatalog}
           onUpdateProductOverride={handleUpdateProductOverride}
           onToggleFeaturedProduct={handleToggleFeaturedProduct}
           onUpdateSiteContent={handleUpdateSiteContent}

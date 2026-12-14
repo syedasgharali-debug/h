@@ -223,6 +223,7 @@ export function AdminProductModal({
 
   // Section 5: Optional Variant Manager
   const [variants, setVariants] = useState<VariantDraft[]>(initialVariants);
+  const [quickVariantInput, setQuickVariantInput] = useState('');
   const [formError, setFormError] = useState('');
 
   const parsedMRP = Number(originalPrice) || 0;
@@ -322,6 +323,26 @@ export function AdminProductModal({
 
   const removeVariant = (idx: number) => {
     setVariants((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  const handleQuickAddVariants = () => {
+    const names = quickVariantInput
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (names.length === 0) return;
+    setVariants((prev) => {
+      const existingLower = new Set(prev.map((v) => v.name.trim().toLowerCase()));
+      const additions: VariantDraft[] = names
+        .filter((n) => !existingLower.has(n.toLowerCase()))
+        .map((n, idx) => ({
+          name: n,
+          colorHex: (prev.length + idx) % 2 === 0 ? '#064E3B' : '#D8C3A5',
+          image: '',
+        }));
+      return [...prev, ...additions];
+    });
+    setQuickVariantInput('');
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -735,9 +756,17 @@ export function AdminProductModal({
                 ))}
               </div>
             ) : (
-              <p className="p-4 bg-[#D8C3A5]/35 border border-[#171717] text-[#171717]">
-                No product photos added yet. Upload files from your device or paste up to 5 image URLs.
-              </p>
+              <div className="p-4 bg-[#D8C3A5]/45 border border-[#171717] flex items-center gap-4">
+                <div className="w-16 h-20 bg-[#D8C3A5] border border-[#171717] shrink-0 flex items-center justify-center">
+                  <span className="font-serif text-[10px] font-semibold tracking-[0.14em] text-[#171717]">
+                    GLORYA
+                  </span>
+                </div>
+                <p className="text-[#171717] leading-relaxed">
+                  No product photos added yet. Upload files from your device or paste up to 5 image
+                  URLs — a clean studio placeholder will display until images are attached.
+                </p>
+              </div>
             )}
           </fieldset>
 
@@ -940,6 +969,29 @@ export function AdminProductModal({
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Add Variant</span>
+              </button>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="text"
+                value={quickVariantInput}
+                onChange={(e) => setQuickVariantInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleQuickAddVariants();
+                  }
+                }}
+                placeholder="Quick add comma-separated variants (e.g. Vanilla, Lavender, Rose)"
+                className="flex-1 min-h-[38px] px-3 bg-[#FFFFFF] border border-[#171717] focus:border-[#064E3B] focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={handleQuickAddVariants}
+                className="min-h-[38px] px-4 bg-[#FFFFFF] border border-[#171717] text-[11px] font-semibold uppercase tracking-[0.08em] cursor-pointer hover:bg-[#D8C3A5] transition-colors shrink-0"
+              >
+                Add List
               </button>
             </div>
 

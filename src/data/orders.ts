@@ -3,10 +3,11 @@ export type FulfillmentStatus =
   | 'Confirmed'
   | 'Packed'
   | 'Shipped'
+  | 'Out for Delivery'
   | 'Delivered'
   | 'Cancelled';
 
-export type PaymentStatus = 'Paid' | 'Pending' | 'Failed' | 'COD Pending';
+export type PaymentStatus = 'Paid' | 'Pending' | 'Failed' | 'COD Pending' | 'Refunded';
 export type PaymentMethod = 'Razorpay' | 'COD' | 'PhonePe';
 
 export interface OrderItem {
@@ -94,6 +95,7 @@ export const FULFILLMENT_STATUSES: FulfillmentStatus[] = [
   'Confirmed',
   'Packed',
   'Shipped',
+  'Out for Delivery',
   'Delivered',
   'Cancelled',
 ];
@@ -103,14 +105,15 @@ export const TRACKING_STAGES: { status: FulfillmentStatus; label: string; captio
   { status: 'Confirmed', label: 'Confirmed', caption: 'Verified & queued for pouring' },
   { status: 'Packed', label: 'Hand-Poured & Packed', caption: 'Inspected & gift-boxed' },
   { status: 'Shipped', label: 'Shipped', caption: 'Dispatched via priority courier' },
+  { status: 'Out for Delivery', label: 'Out for Delivery', caption: 'With local delivery partner' },
   { status: 'Delivered', label: 'Delivered', caption: 'Signed & received' },
 ];
 
 export const FREE_SHIPPING_THRESHOLD_INR = 3000;
 export const STANDARD_SHIPPING_FEE_INR = 150;
 
-export const ORDERS_STORAGE_KEY = 'glorya_india_orders_v2';
-export const CUSTOMERS_STORAGE_KEY = 'glorya_india_customers_v1';
+export const ORDERS_STORAGE_KEY = 'glorya_india_orders_v3';
+export const CUSTOMERS_STORAGE_KEY = 'glorya_india_customers_v2';
 export const ACTIVE_CUSTOMER_KEY = 'glorya_active_customer_email_v1';
 export const ADMIN_SESSION_KEY = 'glorya_admin_authenticated_v2';
 
@@ -120,228 +123,29 @@ export function normalizeFulfillmentStatus(raw: string): FulfillmentStatus {
     case 'Confirmed':
     case 'Packed':
     case 'Shipped':
+    case 'Out for Delivery':
     case 'Delivered':
     case 'Cancelled':
       return raw;
     case 'Placed':
       return 'Pending';
-    case 'Out for Delivery':
-      return 'Shipped';
     default:
       return 'Pending';
   }
 }
 
-export const SEEDED_ORDERS: Order[] = [
-  {
-    id: 'GLR-1042',
-    invoiceNumber: 'INV-GLR-2026-1042',
-    createdAt: '2026-12-12T11:25:00.000Z',
-    customerEmail: 'ananya.mehta@example.in',
-    shipping: {
-      fullName: 'Ananya Mehta',
-      mobile: '9820411290',
-      email: 'ananya.mehta@example.in',
-      street: '1402 Sea Breeze Tower, Pali Hill, Bandra West',
-      city: 'Mumbai',
-      state: 'Maharashtra',
-      pinCode: '400050',
-    },
-    items: [
-      {
-        candleId: 'glorya-15',
-        name: 'Merry Christmas Wooden Dough Bowl Candle',
-        collection: 'Festive Collection',
-        unitPrice: 999,
-        originalUnitPrice: 1429,
-        quantity: 1,
-        netWeight: '500 g (17.6 oz)',
-        image: '/assets/aistudio/Gemini_Generated_Image_ohg1yaohg1yaohg1__1__d7caac5c.jpeg',
-      },
-      {
-        candleId: 'glorya-11',
-        name: 'Spiced Citrus & Wood Bowl Gift Candle',
-        collection: 'Festive Collection',
-        unitPrice: 499,
-        originalUnitPrice: 713,
-        quantity: 2,
-        netWeight: '160 g (5.6 oz)',
-        image: '/assets/aistudio/Gemini_Generated_Image_qef85iqef85iqef8__2__aeccc0d5.jpeg',
-      },
-    ],
-    subtotal: 1997,
-    shippingFee: 0,
-    grandTotal: 1997,
-    paymentMethod: 'Razorpay',
-    paymentStatus: 'Paid',
-    razorpayOrderId: 'order_P9kGLR1042Anan',
-    razorpayPaymentId: 'pay_P9kGLR92847105',
-    transactionId: 'pay_P9kGLR92847105',
-    giftNote: 'Wishing you warmth and joy this Christmas — Love, Ananya',
-    courierName: 'BlueDart Express',
-    trackingNumber: 'BD784920145IN',
-    fulfillmentStatus: 'Shipped',
-  },
-  {
-    id: 'GLR-1041',
-    invoiceNumber: 'INV-GLR-2026-1041',
-    createdAt: '2026-12-11T16:10:00.000Z',
-    customerEmail: 'kabir.nair@example.in',
-    shipping: {
-      fullName: 'Kabir Nair',
-      mobile: '9845102934',
-      email: 'kabir.nair@example.in',
-      street: '42, 12th Main Road, Indiranagar',
-      city: 'Bengaluru',
-      state: 'Karnataka',
-      pinCode: '560038',
-    },
-    items: [
-      {
-        candleId: 'glorya-06',
-        name: 'The Lotus Sanctuary Bowl Candle',
-        collection: 'Sculptural Collection',
-        unitPrice: 699,
-        originalUnitPrice: 999,
-        quantity: 1,
-        netWeight: '380 g',
-        image: '/assets/aistudio/Gemini_Generated_Image_uga0snuga0snuga0__2__aed7a052.jpeg',
-      },
-      {
-        candleId: 'glorya-08',
-        name: 'Ice Coffee Latte Candle',
-        collection: 'Sculptural Collection',
-        unitPrice: 699,
-        originalUnitPrice: 999,
-        quantity: 1,
-        netWeight: '220 g',
-        image: '/assets/aistudio/Gemini_Generated_Image_e8jniwe8jniwe8jn__3__6b215c83.jpeg',
-      },
-    ],
-    subtotal: 1398,
-    shippingFee: 150,
-    grandTotal: 1548,
-    paymentMethod: 'COD',
-    paymentStatus: 'COD Pending',
-    fulfillmentStatus: 'Packed',
-  },
-  {
-    id: 'GLR-1040',
-    invoiceNumber: 'INV-GLR-2026-1040',
-    createdAt: '2026-12-10T09:45:00.000Z',
-    customerEmail: 'meera.kapoor@example.in',
-    shipping: {
-      fullName: 'Meera Kapoor',
-      mobile: '9811245780',
-      email: 'meera.kapoor@example.in',
-      street: 'B-28, Defence Colony',
-      city: 'New Delhi',
-      state: 'Delhi',
-      pinCode: '110024',
-    },
-    items: [
-      {
-        candleId: 'glorya-07',
-        name: 'The Royal Mithai Platter Candle',
-        collection: 'Festive Gift Collection',
-        unitPrice: 499,
-        originalUnitPrice: 713,
-        quantity: 2,
-        netWeight: '310 g',
-        image: '/assets/aistudio/Gemini_Generated_Image_s5ra7ks5ra7ks5ra_67b236b5.jpeg',
-      },
-      {
-        candleId: 'glorya-01',
-        name: 'Mini Bubble Candle Set of 4',
-        collection: 'Festive Collection',
-        unitPrice: 299,
-        originalUnitPrice: 429,
-        quantity: 2,
-        netWeight: '160 g (Set of 4)',
-        variant: 'Lavender',
-        image: '/assets/aistudio/WhatsApp_Image_2026-12-05_at_13.59.19_cdbd1a15.jpeg',
-      },
-    ],
-    subtotal: 1596,
-    shippingFee: 0,
-    grandTotal: 1596,
-    paymentMethod: 'Razorpay',
-    paymentStatus: 'Paid',
-    razorpayOrderId: 'order_P9kGLR1040Meer',
-    razorpayPaymentId: 'pay_P9kGLR77410293',
-    transactionId: 'pay_P9kGLR77410293',
-    courierName: 'Delhivery Surface',
-    trackingNumber: 'DLV9920148332',
-    fulfillmentStatus: 'Delivered',
-  },
-  {
-    id: 'GLR-1043',
-    invoiceNumber: 'INV-GLR-2026-1043',
-    createdAt: '2026-12-13T07:30:00.000Z',
-    customerEmail: 'rohan.verma@example.in',
-    shipping: {
-      fullName: 'Rohan Verma',
-      mobile: '9425201188',
-      email: 'rohan.verma@example.in',
-      street: 'Plot 18, Shankar Nagar Main Road',
-      city: 'Raipur',
-      state: 'Chhattisgarh',
-      pinCode: '492007',
-    },
-    items: [
-      {
-        candleId: 'glorya-12',
-        name: 'Crimson Holly & Bell Bubble Cube Candle',
-        collection: 'Festive Collection',
-        unitPrice: 399,
-        originalUnitPrice: 570,
-        quantity: 3,
-        netWeight: '160 g (5.6 oz)',
-        image: '/assets/aistudio/Gemini_Generated_Image_q7wf00q7wf00q7wf_9c228157.jpeg',
-      },
-    ],
-    subtotal: 1197,
-    shippingFee: 0,
-    grandTotal: 1197,
-    paymentMethod: 'Razorpay',
-    paymentStatus: 'Paid',
-    razorpayOrderId: 'order_P9kGLR1043Roha',
-    razorpayPaymentId: 'pay_P9kGLR61904412',
-    transactionId: 'pay_P9kGLR61904412',
-    giftNote: 'Secret Santa gift for the Raipur design team!',
-    fulfillmentStatus: 'Confirmed',
-  },
-];
-
-export const SEEDED_CUSTOMERS: CustomerAccount[] = [
-  {
-    id: 'cust-01',
-    fullName: 'Ananya Mehta',
-    email: 'ananya.mehta@example.in',
-    phone: '9820411290',
-    password: 'password123',
-    createdAt: '2026-11-20T09:00:00.000Z',
-  },
-];
-
 export function loadOrders(): Order[] {
   try {
     const raw = window.localStorage.getItem(ORDERS_STORAGE_KEY);
-    if (!raw) {
-      window.localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(SEEDED_ORDERS));
-      return SEEDED_ORDERS;
-    }
+    if (!raw) return [];
     const parsed = JSON.parse(raw) as Order[];
-    if (!Array.isArray(parsed) || parsed.length === 0) {
-      window.localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(SEEDED_ORDERS));
-      return SEEDED_ORDERS;
-    }
+    if (!Array.isArray(parsed)) return [];
     return parsed.map((o) => ({
       ...o,
       fulfillmentStatus: normalizeFulfillmentStatus(o.fulfillmentStatus),
     }));
   } catch {
-    return SEEDED_ORDERS;
+    return [];
   }
 }
 
@@ -356,14 +160,11 @@ export function saveOrders(orders: Order[]): void {
 export function loadCustomers(): CustomerAccount[] {
   try {
     const raw = window.localStorage.getItem(CUSTOMERS_STORAGE_KEY);
-    if (!raw) {
-      window.localStorage.setItem(CUSTOMERS_STORAGE_KEY, JSON.stringify(SEEDED_CUSTOMERS));
-      return SEEDED_CUSTOMERS;
-    }
+    if (!raw) return [];
     const parsed = JSON.parse(raw) as CustomerAccount[];
-    return Array.isArray(parsed) ? parsed : SEEDED_CUSTOMERS;
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
-    return SEEDED_CUSTOMERS;
+    return [];
   }
 }
 

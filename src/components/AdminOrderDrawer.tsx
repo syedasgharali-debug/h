@@ -101,7 +101,7 @@ export function AdminOrderDrawer({
               <span className="font-semibold text-[#171717]">{order.fulfillmentStatus}</span>
             </div>
 
-            <div className="grid grid-cols-3 gap-1.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
               {FULFILLMENT_STATUSES.map((status) => {
                 const active = order.fulfillmentStatus === status;
                 return (
@@ -141,6 +141,7 @@ export function AdminOrderDrawer({
                 <option value="Pending">Pending</option>
                 <option value="Failed">Failed</option>
                 <option value="COD Pending">COD Pending</option>
+                <option value="Refunded">Refunded</option>
               </select>
             </div>
           </div>

@@ -62,8 +62,10 @@ interface AdminDashboardProps {
       Pick<Order, 'fulfillmentStatus' | 'paymentStatus' | 'courierName' | 'trackingNumber'>
     >
   ) => void;
+  onResetOrders: () => void;
   onSaveProduct: (result: ProductFormResult) => void;
   onDeleteProduct: (candleId: string) => void;
+  onRestoreDefaultCatalog: () => void;
   onUpdateProductOverride: (candleId: string, patch: Partial<ProductOverride>) => void;
   onToggleFeaturedProduct: (candleId: string) => { ok: boolean; message?: string };
   onUpdateSiteContent: (patch: Partial<SiteContentConfig>) => void;
@@ -85,8 +87,10 @@ export function AdminDashboard({
   onLogin,
   onLogout,
   onUpdateOrder,
+  onResetOrders,
   onSaveProduct,
   onDeleteProduct,
+  onRestoreDefaultCatalog,
   onUpdateProductOverride,
   onToggleFeaturedProduct,
   onUpdateSiteContent,
@@ -107,6 +111,8 @@ export function AdminDashboard({
   const [productSearch, setProductSearch] = useState('');
   const [productCollectionFilter, setProductCollectionFilter] = useState<string>('All');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [confirmResetOrders, setConfirmResetOrders] = useState(false);
+  const [confirmRestoreCatalog, setConfirmRestoreCatalog] = useState(false);
   const [adminToast, setAdminToast] = useState('');
 
   // Modals & drawers
@@ -159,6 +165,10 @@ export function AdminDashboard({
   const kpis = useMemo(() => {
     const activeOrders = orders.filter((o) => o.fulfillmentStatus !== 'Cancelled');
     const totalRevenue = activeOrders.reduce((sum, o) => sum + o.grandTotal, 0);
+    const onlinePaidCount = orders.filter(
+      (o) => o.paymentMethod !== 'COD' && o.paymentStatus === 'Paid'
+    ).length;
+    const codOrdersCount = orders.filter((o) => o.paymentMethod === 'COD').length;
     const pendingOrProcessing = orders.filter(
       (o) =>
         o.fulfillmentStatus === 'Pending' ||
@@ -166,7 +176,10 @@ export function AdminDashboard({
         o.fulfillmentStatus === 'Packed'
     ).length;
     const shippedOrDelivered = orders.filter(
-      (o) => o.fulfillmentStatus === 'Shipped' || o.fulfillmentStatus === 'Delivered'
+      (o) =>
+        o.fulfillmentStatus === 'Shipped' ||
+        o.fulfillmentStatus === 'Out for Delivery' ||
+        o.fulfillmentStatus === 'Delivered'
     ).length;
     const inStockCount = candles.filter((c) => c.available).length;
     const outOfStockCount = candles.length - inStockCount;
@@ -175,6 +188,8 @@ export function AdminDashboard({
     return {
       totalRevenue,
       totalOrders: orders.length,
+      onlinePaidCount,
+      codOrdersCount,
       pendingOrProcessing,
       shippedOrDelivered,
       activeProducts: candles.length,
@@ -555,14 +570,49 @@ export function AdminDashboard({
                     GLORYA Store Control
                   </h1>
                 </div>
-                <button
-                  type="button"
-                  onClick={openAddProductModal}
-                  className="min-h-[46px] px-5 bg-[#064E3B] border border-[#064E3B] text-[#FFFFFF] text-xs font-semibold tracking-[0.1em] uppercase inline-flex items-center justify-center gap-2 cursor-pointer hover:bg-[#171717] hover:border-[#171717] transition-colors"
-                >
-                  <Plus className="w-4 h-4" strokeWidth={1.8} />
-                  <span>Add New Product</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {confirmResetOrders ? (
+                    <div className="inline-flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onResetOrders();
+                          setSelectedOrderId(null);
+                          setConfirmResetOrders(false);
+                          showToast('All test orders cleared. Store order ledger is now clean.');
+                        }}
+                        className="min-h-[42px] px-3.5 bg-[#171717] border border-[#171717] text-[#FFFFFF] text-xs font-semibold tracking-[0.08em] uppercase cursor-pointer"
+                      >
+                        Confirm Clear Orders
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmResetOrders(false)}
+                        className="min-h-[42px] px-3.5 bg-[#FFFFFF] border border-[#171717] text-[#171717] text-xs font-semibold tracking-[0.08em] uppercase cursor-pointer hover:bg-[#D8C3A5]"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={orders.length === 0}
+                      onClick={() => setConfirmResetOrders(true)}
+                      className="min-h-[46px] px-4 bg-[#FFFFFF] border border-[#171717] text-[#171717] text-xs font-semibold tracking-[0.08em] uppercase inline-flex items-center justify-center gap-2 cursor-pointer hover:bg-[#171717] hover:text-[#FFFFFF] disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" strokeWidth={1.7} />
+                      <span>Reset Test Orders</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={openAddProductModal}
+                    className="min-h-[46px] px-5 bg-[#064E3B] border border-[#064E3B] text-[#FFFFFF] text-xs font-semibold tracking-[0.1em] uppercase inline-flex items-center justify-center gap-2 cursor-pointer hover:bg-[#171717] hover:border-[#171717] transition-colors"
+                  >
+                    <Plus className="w-4 h-4" strokeWidth={1.8} />
+                    <span>Add New Product</span>
+                  </button>
+                </div>
               </div>
 
               {/* KPI Cards */}
@@ -578,7 +628,7 @@ export function AdminDashboard({
                     {formatINR(kpis.totalRevenue)}
                   </p>
                   <p className="mt-2 text-xs text-[#171717]">
-                    Active orders · Incl. 18% GST
+                    Live active orders · Incl. 18% GST
                   </p>
                 </div>
 
@@ -591,31 +641,32 @@ export function AdminDashboard({
                   </p>
                   <p className="mt-2 text-xs text-[#171717] tabular-nums">
                     <strong>{kpis.pendingOrProcessing}</strong> Pending / Processing ·{' '}
-                    {kpis.shippedOrDelivered} Shipped / Delivered
+                    {kpis.shippedOrDelivered} In Transit / Delivered
                   </p>
                 </div>
 
                 <div className="bg-[#FFFFFF] border border-[#171717] p-5">
                   <p className="text-[11px] font-semibold tracking-[0.12em] text-[#064E3B] uppercase">
-                    Active Products in Catalog
+                    Online Paid
                   </p>
                   <p className="mt-2.5 font-serif font-semibold text-4xl text-[#064E3B] tabular-nums">
-                    {kpis.activeProducts}
+                    {kpis.onlinePaidCount}
                   </p>
                   <p className="mt-2 text-xs text-[#171717] tabular-nums">
-                    {kpis.inStockCount} In Stock · {kpis.outOfStockCount} Out of Stock
+                    Verified Razorpay orders · {kpis.activeProducts} Catalog SKUs
                   </p>
                 </div>
 
                 <div className="bg-[#FFFFFF] border border-[#171717] p-5">
                   <p className="text-[11px] font-semibold tracking-[0.12em] text-[#064E3B] uppercase">
-                    Clients &amp; Inquiries
+                    COD Orders
                   </p>
                   <p className="mt-2.5 font-serif font-semibold text-4xl text-[#171717] tabular-nums">
-                    {customers.length} / {inquiries.length}
+                    {kpis.codOrdersCount}
                   </p>
                   <p className="mt-2 text-xs text-[#171717] tabular-nums">
-                    {kpis.newInquiries} unread · {subscribers.length} subscribers
+                    {kpis.inStockCount} In Stock · {kpis.outOfStockCount} Out · {kpis.newInquiries}{' '}
+                    New Inquiries
                   </p>
                 </div>
               </section>
@@ -718,6 +769,14 @@ export function AdminDashboard({
                           </td>
                         </tr>
                       ))}
+                      {orders.length === 0 && (
+                        <tr>
+                          <td colSpan={6} className="py-12 px-4 text-center text-xs text-[#171717]">
+                            No orders placed yet. Live customer orders will appear here
+                            automatically.
+                          </td>
+                        </tr>
+                      )}
                     </tbody>
                   </table>
                 </div>
@@ -743,14 +802,50 @@ export function AdminDashboard({
                     live storefront, product detail pages, and cart.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={openAddProductModal}
-                  className="min-h-[46px] px-5 bg-[#064E3B] border border-[#064E3B] text-[#FFFFFF] text-xs font-semibold tracking-[0.1em] uppercase inline-flex items-center justify-center gap-2 cursor-pointer hover:bg-[#171717] hover:border-[#171717] transition-colors shrink-0"
-                >
-                  <Plus className="w-4 h-4" strokeWidth={1.8} />
-                  <span>Add New Product</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                  {confirmRestoreCatalog ? (
+                    <div className="inline-flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onRestoreDefaultCatalog();
+                          setConfirmRestoreCatalog(false);
+                          setConfirmDeleteId(null);
+                          setProductCollectionFilter('All');
+                          setProductSearch('');
+                          showToast('Restored all 20 default GLORYA products.');
+                        }}
+                        className="min-h-[42px] px-3.5 bg-[#171717] border border-[#171717] text-[#FFFFFF] text-xs font-semibold tracking-[0.08em] uppercase cursor-pointer"
+                      >
+                        Confirm Restore
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmRestoreCatalog(false)}
+                        className="min-h-[42px] px-3.5 bg-[#FFFFFF] border border-[#171717] text-[#171717] text-xs font-semibold tracking-[0.08em] uppercase cursor-pointer hover:bg-[#D8C3A5]"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmRestoreCatalog(true)}
+                      className="min-h-[46px] px-4 bg-[#FFFFFF] border border-[#171717] text-[#171717] text-xs font-semibold tracking-[0.08em] uppercase inline-flex items-center justify-center gap-2 cursor-pointer hover:bg-[#171717] hover:text-[#FFFFFF] transition-colors"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.7} />
+                      <span>Restore Default 20 Products</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={openAddProductModal}
+                    className="min-h-[46px] px-5 bg-[#064E3B] border border-[#064E3B] text-[#FFFFFF] text-xs font-semibold tracking-[0.1em] uppercase inline-flex items-center justify-center gap-2 cursor-pointer hover:bg-[#171717] hover:border-[#171717] transition-colors shrink-0"
+                  >
+                    <Plus className="w-4 h-4" strokeWidth={1.8} />
+                    <span>Add New Product</span>
+                  </button>
+                </div>
               </div>
 
               {/* Search & Collection Filter Bar */}
@@ -827,12 +922,18 @@ export function AdminDashboard({
                           <td className="py-3.5 px-4">
                             <div className="flex items-center gap-3.5">
                               <div className="w-12 h-14 shrink-0 bg-[#D8C3A5] border border-[#171717] overflow-hidden flex items-center justify-center">
-                                <img
-                                  src={candle.image}
-                                  alt={candle.name}
-                                  referrerPolicy="no-referrer"
-                                  className="w-full h-full object-contain"
-                                />
+                                {candle.image ? (
+                                  <img
+                                    src={candle.image}
+                                    alt={candle.name}
+                                    referrerPolicy="no-referrer"
+                                    className="w-full h-full object-contain"
+                                  />
+                                ) : (
+                                  <span className="font-serif text-[9px] font-semibold tracking-[0.1em] text-[#171717]">
+                                    GLORYA
+                                  </span>
+                                )}
                               </div>
                               <div className="min-w-0 max-w-[260px]">
                                 <p className="font-serif font-semibold text-base leading-snug text-[#171717]">
@@ -958,10 +1059,11 @@ export function AdminDashboard({
                                 <button
                                   type="button"
                                   onClick={() => setConfirmDeleteId(candle.id)}
-                                  aria-label={`Delete ${candle.name}`}
-                                  className="min-h-[34px] px-2.5 bg-[#FFFFFF] border border-[#171717] text-[#171717] inline-flex items-center cursor-pointer hover:bg-[#171717] hover:text-[#FFFFFF] transition-colors"
+                                  aria-label={`Remove ${candle.name}`}
+                                  className="min-h-[34px] px-3 bg-[#FFFFFF] border border-[#171717] text-[#171717] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer hover:bg-[#171717] hover:text-[#FFFFFF] transition-colors"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" strokeWidth={1.6} />
+                                  <span>Remove</span>
                                 </button>
                               </div>
                             )}
@@ -987,17 +1089,53 @@ export function AdminDashboard({
            * ============================================================== */}
           {activeSection === 'orders' && (
             <section className="bg-[#FFFFFF] border border-[#171717]">
-              <div className="p-5 sm:p-6 bg-[#D8C3A5] border-b border-[#171717]">
-                <p className="text-[11px] font-semibold tracking-[0.14em] text-[#064E3B] uppercase">
-                  ORDER MANAGEMENT &amp; LIVE TRACKING
-                </p>
-                <h2 className="mt-0.5 font-serif font-semibold text-2xl sm:text-3xl text-[#171717]">
-                  Customer Orders ({orders.length})
-                </h2>
-                <p className="mt-1 text-xs text-[#171717]">
-                  Status updates, courier names, and tracking numbers sync immediately to customer{' '}
-                  <strong>Track My Order</strong> and <strong>My Account</strong> views.
-                </p>
+              <div className="p-5 sm:p-6 bg-[#D8C3A5] border-b border-[#171717] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <p className="text-[11px] font-semibold tracking-[0.14em] text-[#064E3B] uppercase">
+                    ORDER MANAGEMENT &amp; LIVE TRACKING
+                  </p>
+                  <h2 className="mt-0.5 font-serif font-semibold text-2xl sm:text-3xl text-[#171717]">
+                    Customer Orders ({orders.length})
+                  </h2>
+                  <p className="mt-1 text-xs text-[#171717]">
+                    Status updates, courier names, and tracking numbers sync immediately to customer{' '}
+                    <strong>Track My Order</strong> and <strong>My Account</strong> views.
+                  </p>
+                </div>
+
+                {confirmResetOrders ? (
+                  <div className="inline-flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onResetOrders();
+                        setSelectedOrderId(null);
+                        setConfirmResetOrders(false);
+                        showToast('All test orders cleared. Store order ledger is now clean.');
+                      }}
+                      className="min-h-[42px] px-3.5 bg-[#171717] border border-[#171717] text-[#FFFFFF] text-xs font-semibold tracking-[0.08em] uppercase cursor-pointer"
+                    >
+                      Confirm Clear Orders
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmResetOrders(false)}
+                      className="min-h-[42px] px-3.5 bg-[#FFFFFF] border border-[#171717] text-[#171717] text-xs font-semibold tracking-[0.08em] uppercase cursor-pointer hover:bg-[#D8C3A5]"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={orders.length === 0}
+                    onClick={() => setConfirmResetOrders(true)}
+                    className="min-h-[42px] px-4 bg-[#FFFFFF] border border-[#171717] text-[#171717] text-xs font-semibold tracking-[0.08em] uppercase inline-flex items-center justify-center gap-2 cursor-pointer hover:bg-[#171717] hover:text-[#FFFFFF] disabled:opacity-45 disabled:cursor-not-allowed transition-colors shrink-0"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" strokeWidth={1.7} />
+                    <span>Reset Test Orders</span>
+                  </button>
+                )}
               </div>
 
               {/* Filter & Search Bar */}
@@ -1011,7 +1149,7 @@ export function AdminDashboard({
                     type="text"
                     value={orderSearch}
                     onChange={(e) => setOrderSearch(e.target.value)}
-                    placeholder="Search Order ID (#GLR-1042), customer name, phone, PIN..."
+                    placeholder="Search Order ID (#GLR-XXXX), customer name, phone, PIN..."
                     className="w-full min-h-[42px] pl-10 pr-8 text-xs bg-[#FFFFFF] border border-[#171717] text-[#171717] focus:border-[#064E3B] focus:outline-none"
                   />
                   {orderSearch && (
@@ -1124,6 +1262,7 @@ export function AdminDashboard({
                               <option value="Pending">Pending</option>
                               <option value="Failed">Failed</option>
                               <option value="COD Pending">COD Pending</option>
+                              <option value="Refunded">Refunded</option>
                             </select>
                             {order.razorpayPaymentId && (
                               <p className="mt-1 text-[10px] text-[#064E3B] tabular-nums truncate max-w-[140px]" title={order.razorpayPaymentId}>
@@ -1184,8 +1323,10 @@ export function AdminDashboard({
                     })}
                     {filteredOrders.length === 0 && (
                       <tr>
-                        <td colSpan={7} className="py-10 text-center text-xs text-[#171717]">
-                          No orders match the selected status or search query.
+                        <td colSpan={7} className="py-12 px-4 text-center text-xs text-[#171717]">
+                          {orders.length === 0
+                            ? 'No orders placed yet. Live customer orders will appear here automatically.'
+                            : 'No orders match the selected status or search query.'}
                         </td>
                       </tr>
                     )}
@@ -1271,7 +1412,7 @@ export function AdminDashboard({
                       {razorpayStatus?.webhookConfigured ? 'Active & Verified' : 'Secret Pending'}
                     </p>
                     <p className="mt-1.5 text-xs text-[#171717] break-all">
-                      Endpoint: <code>POST /api/razorpay/webhook</code>
+                      Webhook URL: <code>https://www.gloryacandles.com/api/razorpay/webhook</code>
                     </p>
                   </div>
                 </div>
@@ -1480,28 +1621,34 @@ export function AdminDashboard({
                         Registered Clients ({customers.length})
                       </h2>
                     </div>
-                    <ul className="divide-y divide-[#171717] text-xs">
-                      {customers.map((client) => (
-                        <li
-                          key={client.id}
-                          className="p-4 flex items-center justify-between gap-3"
-                        >
-                          <div className="min-w-0">
-                            <p className="font-semibold truncate">{client.fullName}</p>
-                            <p className="text-[11px] truncate">{client.email}</p>
-                          </div>
-                          <span className="text-[11px] font-semibold text-[#064E3B] tabular-nums shrink-0">
-                            {
-                              orders.filter(
-                                (o) =>
-                                  o.customerEmail.toLowerCase() === client.email.toLowerCase()
-                              ).length
-                            }{' '}
-                            orders
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
+                    {customers.length === 0 ? (
+                      <div className="p-5 text-xs text-[#171717]">
+                        No registered customer accounts yet.
+                      </div>
+                    ) : (
+                      <ul className="divide-y divide-[#171717] text-xs">
+                        {customers.map((client) => (
+                          <li
+                            key={client.id}
+                            className="p-4 flex items-center justify-between gap-3"
+                          >
+                            <div className="min-w-0">
+                              <p className="font-semibold truncate">{client.fullName}</p>
+                              <p className="text-[11px] truncate">{client.email}</p>
+                            </div>
+                            <span className="text-[11px] font-semibold text-[#064E3B] tabular-nums shrink-0">
+                              {
+                                orders.filter(
+                                  (o) =>
+                                    o.customerEmail.toLowerCase() === client.email.toLowerCase()
+                                ).length
+                              }{' '}
+                              orders
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </div>
                 </div>
               </div>

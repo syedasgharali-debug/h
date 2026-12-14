@@ -25,6 +25,41 @@ const STORE_WHATSAPP_TO = (
   process.env.WHATSAPP_ORDER_TO || '917828892842'
 ).replace(/\D/g, '');
 
+const PRIMARY_STORE_DOMAIN = 'https://www.gloryacandles.com';
+const ALLOWED_PRODUCTION_ORIGINS = new Set([
+  'https://www.gloryacandles.com',
+  'https://gloryacandles.com',
+]);
+
+/**
+ * Verifies that browser-originated payment & checkout mutations come from
+ * https://www.gloryacandles.com (or the same host serving the app) rather than
+ * an unauthorized third-party domain.
+ */
+function isAllowedStoreOrigin(req: Request): boolean {
+  const origin = req.header('origin')?.trim();
+  if (!origin) return true; // Non-CORS / same-origin fetch without Origin header
+  if (ALLOWED_PRODUCTION_ORIGINS.has(origin)) return true;
+
+  const requestHost = (req.header('x-forwarded-host') || req.header('host') || '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+  try {
+    const parsed = new URL(origin);
+    if (requestHost && parsed.host.toLowerCase() === requestHost) {
+      return true;
+    }
+    const configuredAppUrl = process.env.APP_URL?.trim();
+    if (configuredAppUrl && parsed.origin === new URL(configuredAppUrl).origin) {
+      return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
 // Authoritative server-side catalog lookup (never trust client-sent prices)
 const AUTHORITATIVE_CATALOG = new Map(CANDLES.map((candle) => [candle.id, candle]));
 
@@ -46,12 +81,19 @@ interface ValidatedOrderPayload {
   createdAt: string;
   customerEmail?: string;
   paymentMethod: 'Razorpay' | 'COD' | 'PhonePe';
-  paymentStatus: 'Paid' | 'Pending' | 'Failed' | 'COD Pending';
+  paymentStatus: 'Paid' | 'Pending' | 'Failed' | 'COD Pending' | 'Refunded';
   transactionId?: string;
   razorpayOrderId?: string;
   razorpayPaymentId?: string;
   giftNote?: string;
-  fulfillmentStatus?: 'Pending' | 'Confirmed' | 'Packed' | 'Shipped' | 'Delivered' | 'Cancelled';
+  fulfillmentStatus?:
+    | 'Pending'
+    | 'Confirmed'
+    | 'Packed'
+    | 'Shipped'
+    | 'Out for Delivery'
+    | 'Delivered'
+    | 'Cancelled';
   subtotal: number;
   shippingFee: number;
   grandTotal: number;
@@ -80,6 +122,7 @@ const ipHitLog = new Map<string, number[]>();
 const notifiedOrderIds = new Map<string, number>();
 const serverOrdersById = new Map<string, ServerRazorpayOrderRecord>();
 const serverOrderIdByRzpOrderId = new Map<string, string>();
+const verifiedPaymentIds = new Map<string, string>(); // razorpay_payment_id -> internalOrderId (replay protection)
 const processedWebhookEvents = new Map<string, number>();
 
 const RATE_WINDOW_MS = 10 * 60 * 1000;
@@ -694,14 +737,27 @@ async function startServer() {
       const internalOrderId = rzpOrderId ? serverOrderIdByRzpOrderId.get(rzpOrderId) : undefined;
       const record = internalOrderId ? serverOrdersById.get(internalOrderId) : undefined;
 
-      if (eventType === 'payment.captured' && record) {
-        // Verify captured amount matches server-authoritative amount in paise
-        if (Number.isFinite(paidAmountPaise) && paidAmountPaise !== record.amountPaise) {
+      if ((eventType === 'payment.captured' || eventType === 'order.paid') && record) {
+        const paidCurrency = cleanStr(paymentEntity?.currency, 10).toUpperCase();
+        // Verify captured amount & currency match server-authoritative order
+        if (
+          (Number.isFinite(paidAmountPaise) && paidAmountPaise !== record.amountPaise) ||
+          (paidCurrency && paidCurrency !== 'INR')
+        ) {
           console.error(
-            `[GLORYA] Webhook amount mismatch for order ${record.order.id}: expected ${record.amountPaise}, got ${paidAmountPaise}`
+            `[GLORYA] Webhook amount/currency mismatch for order ${record.order.id}: expected ${record.amountPaise} INR, got ${paidAmountPaise} ${paidCurrency}`
           );
-          res.status(400).json({ ok: false, error: 'Captured amount mismatch.' });
+          res.status(400).json({ ok: false, error: 'Captured amount or currency mismatch.' });
           return;
+        }
+
+        if (rzpPaymentId) {
+          const existingOrderForPayment = verifiedPaymentIds.get(rzpPaymentId);
+          if (existingOrderForPayment && existingOrderForPayment !== record.order.id) {
+            res.status(400).json({ ok: false, error: 'Payment ID already associated with another order.' });
+            return;
+          }
+          verifiedPaymentIds.set(rzpPaymentId, record.order.id);
         }
 
         if (record.order.paymentStatus !== 'Paid') {
@@ -717,6 +773,8 @@ async function startServer() {
           record.order.paymentStatus = 'Failed';
           record.order.razorpayPaymentId = rzpPaymentId || record.order.razorpayPaymentId;
         }
+      } else if (eventType === 'refund.created' && record) {
+        record.order.paymentStatus = 'Refunded';
       }
 
       res.status(200).json({ ok: true, received: eventType || 'acknowledged' });
@@ -745,6 +803,10 @@ async function startServer() {
    * POST /api/razorpay/create-order
    * ======================================================================== */
   app.post('/api/razorpay/create-order', async (req: Request, res: Response) => {
+    if (!isAllowedStoreOrigin(req)) {
+      res.status(403).json({ ok: false, error: 'Unauthorized checkout origin.' });
+      return;
+    }
     const clientIp = req.ip || 'unknown';
     if (isRateLimited(clientIp)) {
       res.status(429).json({ ok: false, error: 'Too many requests. Please try again shortly.' });
@@ -756,9 +818,8 @@ async function startServer() {
       res.status(503).json({
         ok: false,
         code: 'RAZORPAY_NOT_CONFIGURED',
-        missingKeys: cfg.missingKeys,
         error:
-          'Razorpay is not configured yet. Add RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, and RAZORPAY_WEBHOOK_SECRET in your server environment variables.',
+          'Online payment gateway is currently being activated. Please try again shortly or use Cash on Delivery (COD).',
       });
       return;
     }
@@ -837,8 +898,11 @@ async function startServer() {
     const grandTotalINR = authoritativeSubtotal + shippingFee;
     const amountPaise = Math.round(grandTotalINR * 100);
 
-    const internalOrderId = `GLR-${Math.floor(1050 + Math.random() * 8900)}`;
-    const invoiceNumber = `INV-GLR-2026-${Math.floor(1000 + Math.random() * 8999)}`;
+    let internalOrderId = `GLR-${crypto.randomInt(100000, 999999)}`;
+    while (serverOrdersById.has(internalOrderId)) {
+      internalOrderId = `GLR-${crypto.randomInt(100000, 999999)}`;
+    }
+    const invoiceNumber = `INV-GLR-2026-${crypto.randomInt(10000, 99999)}`;
     const giftNote = cleanStr(body.giftNote, 240) || undefined;
 
     try {
@@ -853,8 +917,10 @@ async function startServer() {
           amount: amountPaise,
           currency: 'INR',
           receipt: internalOrderId,
+          payment_capture: 1,
           notes: {
             internalOrderId,
+            storeDomain: PRIMARY_STORE_DOMAIN,
             customerEmail: shipping.email,
             customerName: shipping.fullName,
           },
@@ -874,7 +940,7 @@ async function startServer() {
           ok: false,
           error:
             rzpData.error?.description ||
-            'Razorpay rejected the order creation request. Please verify your Razorpay API keys.',
+            'Unable to start Razorpay checkout right now. Please retry or choose Cash on Delivery.',
         });
         return;
       }
@@ -930,6 +996,10 @@ async function startServer() {
    * POST /api/razorpay/verify-payment
    * ======================================================================== */
   app.post('/api/razorpay/verify-payment', async (req: Request, res: Response) => {
+    if (!isAllowedStoreOrigin(req)) {
+      res.status(403).json({ ok: false, verified: false, error: 'Unauthorized verification origin.' });
+      return;
+    }
     const clientIp = req.ip || 'unknown';
     if (isRateLimited(clientIp)) {
       res.status(429).json({ ok: false, error: 'Too many requests. Please try again shortly.' });
@@ -970,7 +1040,30 @@ async function startServer() {
       return;
     }
 
-    // HMAC-SHA256 signature calculation using server-only RAZORPAY_KEY_SECRET
+    // Replay protection: prevent reusing a single payment ID across multiple orders
+    const existingOrderForPayment = verifiedPaymentIds.get(razorpayPaymentId);
+    if (existingOrderForPayment && existingOrderForPayment !== internalOrderId) {
+      res.status(400).json({
+        ok: false,
+        verified: false,
+        error: 'This payment reference has already been used for another order.',
+      });
+      return;
+    }
+
+    // Idempotent return if this exact order + payment was already verified
+    if (record.order.paymentStatus === 'Paid' && record.razorpayPaymentId === razorpayPaymentId) {
+      res.json({
+        ok: true,
+        verified: true,
+        order: record.order,
+        emailSent: false,
+        whatsappSent: false,
+      });
+      return;
+    }
+
+    // 1. Cryptographic HMAC-SHA256 signature verification using server-only RAZORPAY_KEY_SECRET
     const expectedSignature = crypto
       .createHmac('sha256', cfg.keySecret)
       .update(`${razorpayOrderId}|${razorpayPaymentId}`)
@@ -986,7 +1079,97 @@ async function startServer() {
       return;
     }
 
-    // Verified! Mark Paid & Confirmed and dispatch idempotent studio notification
+    // 2. Live Razorpay Payments API audit: confirm exact amount, currency, order binding & capture
+    const authHeader = Buffer.from(`${cfg.keyId}:${cfg.keySecret}`).toString('base64');
+    try {
+      const paymentLookupRes = await fetch(
+        `https://api.razorpay.com/v1/payments/${encodeURIComponent(razorpayPaymentId)}`,
+        {
+          method: 'GET',
+          headers: { Authorization: `Basic ${authHeader}`, Accept: 'application/json' },
+        }
+      );
+
+      if (!paymentLookupRes.ok) {
+        res.status(502).json({
+          ok: false,
+          verified: false,
+          error: 'Could not confirm payment status with Razorpay. Please retry verification.',
+        });
+        return;
+      }
+
+      const paymentData = (await paymentLookupRes.json()) as {
+        id?: string;
+        order_id?: string;
+        amount?: number;
+        currency?: string;
+        status?: string;
+      };
+
+      if (
+        paymentData.order_id !== razorpayOrderId ||
+        paymentData.amount !== record.amountPaise ||
+        String(paymentData.currency || '').toUpperCase() !== 'INR'
+      ) {
+        record.order.paymentStatus = 'Failed';
+        res.status(400).json({
+          ok: false,
+          verified: false,
+          error: 'Payment amount, currency, or order reference did not match the server order.',
+        });
+        return;
+      }
+
+      // If payment is authorized but not yet auto-captured, capture exact server amount immediately
+      if (paymentData.status === 'authorized') {
+        const captureRes = await fetch(
+          `https://api.razorpay.com/v1/payments/${encodeURIComponent(razorpayPaymentId)}/capture`,
+          {
+            method: 'POST',
+            headers: {
+              Authorization: `Basic ${authHeader}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              amount: record.amountPaise,
+              currency: 'INR',
+            }),
+          }
+        );
+
+        if (!captureRes.ok) {
+          res.status(502).json({
+            ok: false,
+            verified: false,
+            error: 'Payment was authorized but capture confirmation is pending. Contact support with your Payment ID.',
+          });
+          return;
+        }
+      } else if (paymentData.status !== 'captured') {
+        record.order.paymentStatus = paymentData.status === 'refunded' ? 'Refunded' : 'Failed';
+        res.status(400).json({
+          ok: false,
+          verified: false,
+          error: `Payment is not completed (status: ${paymentData.status || 'unknown'}).`,
+        });
+        return;
+      }
+    } catch (err) {
+      console.error(
+        '[GLORYA] Razorpay payment verification lookup error:',
+        err instanceof Error ? err.message : 'Unknown error'
+      );
+      res.status(502).json({
+        ok: false,
+        verified: false,
+        error: 'Temporary network issue confirming payment with Razorpay. Please retry.',
+      });
+      return;
+    }
+
+    // Verified & captured! Lock payment ID, mark Paid & Confirmed, and notify store owner once
+    verifiedPaymentIds.set(razorpayPaymentId, internalOrderId);
     record.razorpayPaymentId = razorpayPaymentId;
     record.order.paymentStatus = 'Paid';
     record.order.fulfillmentStatus = 'Confirmed';
@@ -1006,9 +1189,15 @@ async function startServer() {
   });
 
   /* ==========================================================================
-   * 5. ORDER STATUS RECONCILIATION (Non-PII status for webhook backup)
+   * 5. ORDER STATUS RECONCILIATION (Rate-limited, non-PII status check)
    * ======================================================================== */
   app.get('/api/razorpay/order-status/:internalOrderId', (req: Request, res: Response) => {
+    const clientIp = req.ip || 'unknown';
+    if (isRateLimited(clientIp)) {
+      res.status(429).json({ ok: false, error: 'Too many requests.' });
+      return;
+    }
+
     const internalOrderId = cleanStr(req.params.internalOrderId, 60);
     const record = serverOrdersById.get(internalOrderId);
     if (!record) {
@@ -1026,9 +1215,13 @@ async function startServer() {
   });
 
   /* ==========================================================================
-   * 6. COD & GENERAL ORDER OWNER NOTIFICATION ROUTE
+   * 6. COD ORDER OWNER NOTIFICATION ROUTE (Blocks spoofed "Paid" online alerts)
    * ======================================================================== */
   app.post('/api/notify-order', async (req: Request, res: Response) => {
+    if (!isAllowedStoreOrigin(req)) {
+      res.status(403).json({ ok: false, error: 'Unauthorized request origin.' });
+      return;
+    }
     const clientIp = req.ip || 'unknown';
     if (isRateLimited(clientIp)) {
       res.status(429).json({ ok: false, error: 'Too many requests. Please try again shortly.' });
@@ -1041,7 +1234,43 @@ async function startServer() {
       return;
     }
 
-    const notify = await notifyOwnerOnce(order);
+    // Online prepaid orders are notified strictly after server-side Razorpay verification
+    if (order.paymentMethod !== 'COD') {
+      res.status(403).json({
+        ok: false,
+        error: 'Online payment orders must be verified through /api/razorpay/verify-payment.',
+      });
+      return;
+    }
+
+    // Recompute COD totals from authoritative server catalog when product IDs match
+    let authoritativeSubtotal = 0;
+    const normalizedItems: OrderItemInput[] = [];
+    for (const item of order.items) {
+      const catalogCandle = item.candleId ? AUTHORITATIVE_CATALOG.get(item.candleId) : undefined;
+      const unitPrice = catalogCandle ? catalogCandle.price : item.unitPrice;
+      authoritativeSubtotal += unitPrice * item.quantity;
+      normalizedItems.push({
+        ...item,
+        name: catalogCandle ? catalogCandle.name : item.name,
+        collection: catalogCandle ? catalogCandle.collection : item.collection,
+        unitPrice,
+      });
+    }
+
+    const codShippingFee = authoritativeSubtotal >= 3000 ? 0 : 150;
+    const authoritativeCodOrder: ValidatedOrderPayload = {
+      ...order,
+      items: normalizedItems,
+      subtotal: authoritativeSubtotal,
+      shippingFee: codShippingFee,
+      grandTotal: authoritativeSubtotal + codShippingFee,
+      paymentMethod: 'COD',
+      paymentStatus: 'COD Pending',
+      fulfillmentStatus: 'Pending',
+    };
+
+    const notify = await notifyOwnerOnce(authoritativeCodOrder);
 
     res.json({
       ok: true,

@@ -228,7 +228,7 @@ export function CustomerPortal({
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Ananya Mehta"
+                    placeholder="Your Full Name"
                     className="w-full min-h-[44px] px-3.5 text-sm bg-[#FFFFFF] border border-[#171717] text-[#171717] focus:border-[#064E3B] focus:outline-none"
                   />
                 </div>
@@ -244,7 +244,7 @@ export function CustomerPortal({
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="ananya.mehta@example.in"
+                  placeholder="you@example.com"
                   className="w-full min-h-[44px] px-3.5 text-sm bg-[#FFFFFF] border border-[#171717] text-[#171717] focus:border-[#064E3B] focus:outline-none"
                 />
               </div>
@@ -266,7 +266,7 @@ export function CustomerPortal({
                       required
                       value={phone}
                       onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
-                      placeholder="9820411290"
+                      placeholder="10-digit mobile number"
                       className="flex-1 min-h-[44px] px-3.5 text-sm bg-[#FFFFFF] border border-[#171717] text-[#171717] tabular-nums focus:border-[#064E3B] focus:outline-none"
                     />
                   </div>
@@ -313,19 +313,10 @@ export function CustomerPortal({
               </button>
 
               <div className="pt-4 border-t border-[#171717] flex flex-col gap-2 text-xs text-[#171717]">
-                {authTab === 'signin' && (
-                  <div>
-                    <p className="font-medium text-[#064E3B]">Sample Client Account</p>
-                    <p className="mt-1 tabular-nums">
-                      Email: <span className="font-medium">ananya.mehta@example.in</span> · Password:{' '}
-                      <span className="font-medium">password123</span>
-                    </p>
-                  </div>
-                )}
                 <button
                   type="button"
                   onClick={onNavigateTrackOrder}
-                  className="pt-2 text-left font-medium text-[#064E3B] hover:text-[#171717] underline underline-offset-4 cursor-pointer"
+                  className="text-left font-medium text-[#064E3B] hover:text-[#171717] underline underline-offset-4 cursor-pointer"
                 >
                   Checking out as a guest? Track an order by Order ID →
                 </button>
@@ -453,7 +444,7 @@ export function CustomerPortal({
                             This order has been cancelled. For assistance or refund confirmation, reach our concierge via WhatsApp.
                           </div>
                         ) : (
-                          <ol className="grid grid-cols-1 sm:grid-cols-5 border border-[#171717] divide-y sm:divide-y-0 sm:divide-x divide-[#171717]">
+                          <ol className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 border border-[#171717] divide-y sm:divide-y-0 sm:divide-x divide-[#171717]">
                             {TRACKING_STAGES.map((stage, idx) => {
                               const isCompleted = idx <= activeStageIdx;
                               const isCurrent = idx === activeStageIdx;

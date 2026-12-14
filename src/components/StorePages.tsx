@@ -64,7 +64,7 @@ export function TrackOrderPage({
     if (!found) {
       setMatchedOrder(null);
       setLookupError(
-        'No matching order found. Please check your Order ID (for example, GLR-1042) and email or 10-digit mobile number.'
+        'No matching order found. Please check your Order ID (e.g., GLR-XXXX) and registered email or 10-digit mobile number.'
       );
       return;
     }
@@ -134,7 +134,7 @@ export function TrackOrderPage({
                   required
                   value={orderIdInput}
                   onChange={(e) => setOrderIdInput(e.target.value)}
-                  placeholder="GLR-1042"
+                  placeholder="GLR-XXXX"
                   className="w-full min-h-[46px] px-3.5 text-sm bg-[#FFFFFF] border border-[#171717] text-[#171717] uppercase tabular-nums focus:border-[#064E3B] focus:outline-none"
                 />
               </div>
@@ -152,7 +152,7 @@ export function TrackOrderPage({
                   required
                   value={contactInput}
                   onChange={(e) => setContactInput(e.target.value)}
-                  placeholder="ananya.mehta@example.in"
+                  placeholder="you@example.com or 10-digit mobile"
                   className="w-full min-h-[46px] px-3.5 text-sm bg-[#FFFFFF] border border-[#171717] text-[#171717] focus:border-[#064E3B] focus:outline-none"
                 />
               </div>
@@ -212,7 +212,7 @@ export function TrackOrderPage({
                   assistance.
                 </div>
               ) : (
-                <ol className="grid grid-cols-1 sm:grid-cols-5 border border-[#171717] divide-y sm:divide-y-0 sm:divide-x divide-[#171717]">
+                <ol className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 border border-[#171717] divide-y sm:divide-y-0 sm:divide-x divide-[#171717]">
                   {TRACKING_STAGES.map((stage, idx) => {
                     const isCompleted = idx <= activeStageIdx;
                     const isCurrent = idx === activeStageIdx;

@@ -81,7 +81,7 @@ export function CartDrawer({
     onlinePaymentEnabled ? 'Razorpay' : 'COD'
   );
   const [razorpayStatus, setRazorpayStatus] = useState<RazorpayGatewayStatus | null>(null);
-  const [paymentBusy, setPaymentBusy] = useState<'idle' | 'creating' | 'verifying'>('idle');
+  const [paymentBusy, setPaymentBusy] = useState<'idle' | 'creating' | 'modal_open' | 'verifying'>('idle');
   const [paymentRetryAvailable, setPaymentRetryAvailable] = useState(false);
   const [formError, setFormError] = useState('');
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
@@ -125,12 +125,15 @@ export function CartDrawer({
     }
   }, [onlinePaymentEnabled, codPaymentEnabled, paymentMethod]);
 
-  // Fetch masked Razorpay status when entering Checkout
+  // Fetch masked Razorpay status and preload official Checkout SDK when entering Checkout
   useEffect(() => {
     if (isOpen && step === 'checkout') {
       void fetchRazorpayStatus().then((status) => setRazorpayStatus(status));
+      if (onlinePaymentEnabled) {
+        void loadRazorpayCheckoutScript();
+      }
     }
-  }, [isOpen, step]);
+  }, [isOpen, step, onlinePaymentEnabled]);
 
   // Prevent background scrolling and support Escape key while drawer is open
   useEffect(() => {
@@ -359,6 +362,7 @@ export function CartDrawer({
         currency: orderRes.currency ?? 'INR',
         name: 'GLORYA Candles',
         description: `Order #${internalOrderId} — Handcrafted Candles`,
+        image: `${window.location.origin}/assets/aistudio/GLORYA_Candle_Elegant_Logo_79792ceb.png`,
         order_id: orderRes.razorpayOrderId,
         prefill: {
           name: fullName.trim(),
@@ -439,7 +443,7 @@ export function CartDrawer({
         setFormError(`Payment failed: ${reason} Please try again or switch payment mode.`);
       });
 
-      setPaymentBusy('idle');
+      setPaymentBusy('modal_open');
       rzp.open();
     } catch {
       setPaymentBusy('idle');
@@ -795,7 +799,7 @@ export function CartDrawer({
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Ananya Mehta"
+                    placeholder="Your Full Name"
                     className="w-full min-h-[44px] px-3.5 text-sm bg-[#FFFFFF] border border-[#171717] text-[#171717] focus:border-[#064E3B] focus:outline-none"
                   />
                 </div>
@@ -818,7 +822,7 @@ export function CartDrawer({
                         required
                         value={mobile}
                         onChange={(e) => setMobile(e.target.value.replace(/\D/g, ''))}
-                        placeholder="9820411290"
+                        placeholder="10-digit mobile"
                         className="flex-1 min-w-0 min-h-[44px] px-3 text-sm bg-[#FFFFFF] border border-[#171717] text-[#171717] tabular-nums focus:border-[#064E3B] focus:outline-none"
                       />
                     </div>
@@ -834,7 +838,7 @@ export function CartDrawer({
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="ananya@example.in"
+                      placeholder="you@example.com"
                       className="w-full min-h-[44px] px-3 text-sm bg-[#FFFFFF] border border-[#171717] text-[#171717] focus:border-[#064E3B] focus:outline-none"
                     />
                   </div>
@@ -980,20 +984,17 @@ export function CartDrawer({
                     )}
                   </div>
 
-                  {/* Graceful Unconfigured Razorpay Setup Banner */}
+                  {/* Customer-safe notice if online gateway is not yet active on the server */}
                   {paymentMethod === 'Razorpay' && razorpayStatus && !razorpayStatus.configured && (
                     <div className="p-3.5 bg-[#D8C3A5] border border-[#171717] text-xs space-y-1.5 text-[#171717]">
                       <p className="font-semibold text-[#064E3B] uppercase tracking-[0.08em] text-[11px]">
-                        Razorpay Setup Required
+                        Online Checkout Initializing
                       </p>
                       <p className="leading-relaxed">
-                        Online payments require server environment variables{' '}
-                        <code className="font-semibold">RAZORPAY_KEY_ID</code>,{' '}
-                        <code className="font-semibold">RAZORPAY_KEY_SECRET</code>, and{' '}
-                        <code className="font-semibold">RAZORPAY_WEBHOOK_SECRET</code> to be configured.
+                        Online payment is currently being activated by the store.
                         {codPaymentEnabled
-                          ? ' You may switch to Cash on Delivery (COD) right now to complete your order.'
-                          : ''}
+                          ? ' You can switch to Cash on Delivery (COD) right now to complete your order without delay.'
+                          : ' Please try again shortly.'}
                       </p>
                     </div>
                   )}
@@ -1013,7 +1014,9 @@ export function CartDrawer({
                       <span>
                         {paymentBusy === 'creating'
                           ? 'Creating Secure Razorpay Order...'
-                          : 'Verifying Payment Signature...'}
+                          : paymentBusy === 'modal_open'
+                          ? 'Complete Payment in Razorpay...'
+                          : 'Verifying Payment with Razorpay...'}
                       </span>
                     </>
                   ) : paymentMethod === 'Razorpay' ? (
