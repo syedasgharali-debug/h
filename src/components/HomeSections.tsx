@@ -4,13 +4,20 @@ import { Candle, formatINR } from '../data/candles';
 import { CollectionSlug, ManagedCandle } from '../data/storeState';
 import { CandleArtwork } from './CandleArtwork';
 import { ProductCard } from './ProductCard';
+import {
+  FestiveSectionDivider,
+  FestiveStarIcon,
+  HolidayCornerAccent,
+  PineSprigIcon,
+} from './FestiveMotifs';
 
 const GIFTING_BANNER_IMAGE =
-  '/src/assets/images/banner_festive_gifting_kraft_1796905139594.jpg';
+  '/src/assets/images/banner_newyear_offer_1797296159672.jpg';
 
 /* ============================================================================
- * 1. ZERO-SCROLL 5-SLIDE SPLIT-SCREEN HERO CAROUSEL
- * 100% of the active slide fits inside the initial viewport (mobile & desktop)
+ * 1. UNIFIED SINGLE-BACKGROUND CHRISTMAS & NEW YEAR HERO CAROUSEL
+ * Single full-bleed holiday backdrop · Left editorial copy · Right framed product
+ * Fits cleanly above the fold on both mobile and desktop with Prev/Next arrows
  * ========================================================================== */
 
 interface EditorialHeroProps {
@@ -21,46 +28,57 @@ interface EditorialHeroProps {
 
 interface HeroSlideConfig {
   id: string;
-  eyebrow: string;
-  backdropClass: 'bg-[#064E3B]' | 'bg-[#D8C3A5]';
+  seasonTag: string;
+  offerTag: string;
+  backgroundImage: string;
+  backgroundAlt: string;
   summary: string;
 }
 
 const HERO_SLIDE_CONFIG: readonly HeroSlideConfig[] = [
   {
     id: 'glorya-05',
-    eyebrow: 'Festive Collection',
-    backdropClass: 'bg-[#064E3B]',
+    seasonTag: 'Christmas Eve Edition',
+    offerTag: 'Flat 30% OFF',
+    backgroundImage:
+      '/src/assets/images/hero_christmas_evergreen_1797296155902.jpg',
+    backgroundAlt:
+      'Festive frosted evergreen pine boughs with warm golden Christmas lights and deep emerald velvet ambiance',
     summary:
-      'Snow-white textured ceramic vessel crowned with sculpted miniature Christmas trees, subtle golden detailing, and a warm crackling wooden wick.',
+      'Snow-white textured ceramic vessel crowned with sculpted miniature Christmas trees, golden detailing, and a crackling wooden wick.',
   },
   {
     id: 'glorya-06',
-    eyebrow: 'Sculptural Collection',
-    backdropClass: 'bg-[#D8C3A5]',
+    seasonTag: 'New Year 2026 Edition',
+    offerTag: 'Flat 30% OFF',
+    backgroundImage:
+      '/src/assets/images/hero_newyear_midnight_1797296158031.jpg',
+    backgroundAlt:
+      'Champagne gold New Year celebration bokeh with delicate brass starburst accents over deep emerald tones',
     summary:
       'Hand-molded pink lotus blossoms and gold-veined lily pads suspended in translucent teal gel wax inside a reusable brushed-gold bowl.',
   },
   {
     id: 'glorya-07',
-    eyebrow: 'Festive Gift Collection',
-    backdropClass: 'bg-[#064E3B]',
+    seasonTag: 'Holiday Banquet Edit',
+    offerTag: 'Flat 30% OFF',
+    backgroundImage:
+      '/src/assets/images/hero_festive_spice_1797296157024.jpg',
+    backgroundAlt:
+      'Warm festive holiday tablescape with golden candlelight, cedarwood twigs, cinnamon sticks, and dried citrus slices',
     summary:
-      'Five hand-sculpted festive mithai delicacies gilded with silver leaf and scattered rose petals on a reusable scalloped brushed-gold tray.',
-  },
-  {
-    id: 'glorya-08',
-    eyebrow: 'Sculptural Café Series',
-    backdropClass: 'bg-[#D8C3A5]',
-    summary:
-      'Realistic iced espresso latte candle poured with marbled cream wax and translucent mineral gel ice cubes in a heavy-base clear glass tumbler.',
+      'Five hand-sculpted festive mithai delicacies gilded with silver leaf and rose petals on a reusable scalloped brushed-gold tray.',
   },
   {
     id: 'glorya-01',
-    eyebrow: 'Sculptural Gift Set',
-    backdropClass: 'bg-[#064E3B]',
+    seasonTag: 'Christmas & New Year Gifting',
+    offerTag: 'Flat 30% OFF',
+    backgroundImage:
+      '/src/assets/images/hero_winter_gifting_1797296157739.jpg',
+    backgroundAlt:
+      'Luxury holiday gift boxes tied with emerald satin ribbons, frosted pinecones, and soft winter snowfall glow',
     summary:
-      'Four hand-poured pastel mini bubble candles presented in a clear keepsake ribboned gift box — ready for celebrations and effortless gifting.',
+      'Four hand-poured pastel mini bubble candles presented in a clear ribboned keepsake box — ready for Christmas and New Year gifting.',
   },
 ] as const;
 
@@ -74,26 +92,31 @@ export function EditorialHero({
     if (!candle) return null;
     return {
       id: candle.id,
-      eyebrow: String(candle.collection || cfg.eyebrow),
-      backdropClass: cfg.backdropClass as 'bg-[#064E3B]' | 'bg-[#D8C3A5]',
+      seasonTag: cfg.seasonTag,
+      offerTag: cfg.offerTag,
+      backgroundImage: cfg.backgroundImage,
+      backgroundAlt: cfg.backgroundAlt,
       summary: candle.shortSummary || cfg.summary,
       candle,
     };
   }).filter((s): s is NonNullable<typeof s> => s !== null);
 
-  // Fallback safely if an admin removed all 5 featured candles
+  // Fallback safely if an admin removed the curated holiday candles
   const slides =
     configuredSlides.length > 0
       ? configuredSlides
-      : candles.slice(0, 5).map((candle, idx) => ({
-          id: candle.id,
-          eyebrow: candle.collection,
-          backdropClass: (idx % 2 === 0 ? 'bg-[#064E3B]' : 'bg-[#D8C3A5]') as
-            | 'bg-[#064E3B]'
-            | 'bg-[#D8C3A5]',
-          summary: candle.shortSummary || candle.tagline,
-          candle,
-        }));
+      : candles.slice(0, 4).map((candle, idx) => {
+          const fallbackCfg = HERO_SLIDE_CONFIG[idx % HERO_SLIDE_CONFIG.length];
+          return {
+            id: candle.id,
+            seasonTag: fallbackCfg.seasonTag,
+            offerTag: fallbackCfg.offerTag,
+            backgroundImage: fallbackCfg.backgroundImage,
+            backgroundAlt: fallbackCfg.backgroundAlt,
+            summary: candle.shortSummary || candle.tagline,
+            candle,
+          };
+        });
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
@@ -112,6 +135,7 @@ export function EditorialHero({
     if (slideCount <= 1) return;
     setActiveIndex((prev) => (prev + 1) % slideCount);
   };
+
   const goPrev = () => {
     if (slideCount <= 1) return;
     setActiveIndex((prev) => (prev - 1 + slideCount) % slideCount);
@@ -130,264 +154,259 @@ export function EditorialHero({
 
   const activeCandle = activeSlide.candle;
   const originalPrice = activeCandle.originalPrice;
-  const hasSale = typeof originalPrice === 'number' && originalPrice > activeCandle.price;
+  const hasSale =
+    typeof originalPrice === 'number' && originalPrice > activeCandle.price;
   const discountPct =
     hasSale && originalPrice
       ? Math.round(((originalPrice - activeCandle.price) / originalPrice) * 100)
-      : 0;
+      : 30;
 
   const primaryWeight = activeCandle.specs.netWeight.split('/')[0].trim();
   const formattedSlideIndex = String(safeIndex + 1).padStart(2, '0');
   const formattedSlideTotal = String(slideCount).padStart(2, '0');
 
   return (
-    <section
-      aria-roledescription="carousel"
-      aria-label="GLORYA Featured Product Showcase Carousel"
-      onMouseEnter={() => setIsPaused(true)}
-      onMouseLeave={() => setIsPaused(false)}
-      onFocus={() => setIsPaused(true)}
-      onBlur={() => setIsPaused(false)}
-      onTouchStart={(e) => {
-        touchStartX.current = e.touches[0]?.clientX ?? null;
-        setIsPaused(true);
-      }}
-      onTouchEnd={(e) => {
-        if (touchStartX.current !== null) {
-          const endX = e.changedTouches[0]?.clientX ?? touchStartX.current;
-          const deltaX = endX - touchStartX.current;
-          if (Math.abs(deltaX) > 40) {
-            if (deltaX < 0) goNext();
-            else goPrev();
+    <>
+      <section
+        aria-roledescription="carousel"
+        aria-label="GLORYA Christmas and New Year 2026 Featured Showcase"
+        onMouseEnter={() => setIsPaused(true)}
+        onMouseLeave={() => setIsPaused(false)}
+        onFocus={() => setIsPaused(true)}
+        onBlur={() => setIsPaused(false)}
+        onTouchStart={(e) => {
+          touchStartX.current = e.touches[0]?.clientX ?? null;
+          setIsPaused(true);
+        }}
+        onTouchEnd={(e) => {
+          if (touchStartX.current !== null) {
+            const endX = e.changedTouches[0]?.clientX ?? touchStartX.current;
+            const deltaX = endX - touchStartX.current;
+            if (Math.abs(deltaX) > 40) {
+              if (deltaX < 0) goNext();
+              else goPrev();
+            }
+            touchStartX.current = null;
           }
-          touchStartX.current = null;
-        }
-        setIsPaused(false);
-      }}
-      className="relative w-full h-[calc(100dvh-104px)] sm:h-[calc(100dvh-110px)] min-h-[520px] max-h-[820px] bg-[#FFFFFF] text-[#171717] border-b border-[#171717] overflow-hidden"
-    >
-      <div className="max-w-[1440px] mx-auto h-full flex flex-col lg:grid lg:grid-cols-12 overflow-hidden">
-        {/* IMAGE STAGE: Top 44% on Mobile | Left 50% (lg:col-span-6) Full-Height on Desktop */}
-        <div
-          className={`relative h-[44%] lg:h-full lg:col-span-6 shrink-0 ${activeSlide.backdropClass} flex items-center justify-center overflow-hidden`}
-        >
-          <button
-            type="button"
-            onClick={() => onSelectCandle(activeCandle)}
-            aria-label={`View ${activeCandle.name} product details`}
-            className="block w-full h-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#171717]"
-          >
-            {activeCandle.image ? (
-              <img
-                src={activeCandle.image}
-                alt={`${activeCandle.name} — GLORYA handcrafted candle`}
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-cover object-center"
-              />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center p-4">
-                <CandleArtwork candle={activeCandle} fit="contain" />
-              </div>
-            )}
-          </button>
-
-          {/* Compact Mobile Quick-Tap Arrows (36x36px, zero gradients/shadows) */}
-          {slideCount > 1 && (
-            <>
-              <button
-                type="button"
-                onClick={goPrev}
-                aria-label="Previous featured candle"
-                className="lg:hidden absolute left-2.5 top-1/2 -translate-y-1/2 w-9 h-9 bg-[#FFFFFF] border border-[#171717] text-[#171717] flex items-center justify-center cursor-pointer active:bg-[#064E3B] active:text-[#FFFFFF] transition-colors"
-              >
-                <ChevronLeft className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                onClick={goNext}
-                aria-label="Next featured candle"
-                className="lg:hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-9 h-9 bg-[#FFFFFF] border border-[#171717] text-[#171717] flex items-center justify-center cursor-pointer active:bg-[#064E3B] active:text-[#FFFFFF] transition-colors"
-              >
-                <ChevronRight className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-              </button>
-            </>
-          )}
+          setIsPaused(false);
+        }}
+        className="relative w-full h-[calc(100dvh-102px)] sm:h-[calc(100dvh-108px)] min-h-[540px] max-h-[820px] bg-[#064E3B] text-[#FFFFFF] border-b border-[#171717] overflow-hidden"
+      >
+        {/* UNIFIED SINGLE FULL-BLEED CHRISTMAS & NEW YEAR GRAPHIC BACKDROP */}
+        <div className="absolute inset-0" aria-hidden="true">
+          {slides.map((slide, idx) => (
+            <img
+              key={slide.id}
+              src={slide.backgroundImage}
+              alt={slide.backgroundAlt}
+              loading={idx === 0 ? 'eager' : 'lazy'}
+              decoding="async"
+              referrerPolicy="no-referrer"
+              className={`absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-700 ease-out ${
+                idx === safeIndex ? 'opacity-100' : 'opacity-0'
+              }`}
+            />
+          ))}
+          {/* Measured directional scrim: unified atmosphere + crisp WCAG AA+ legibility */}
+          <div className="absolute inset-0 bg-gradient-to-b from-[#064E3B]/78 via-[#064E3B]/64 to-[#171717]/90 md:bg-gradient-to-r md:from-[#064E3B]/92 md:via-[#064E3B]/66 md:to-[#171717]/38" />
         </div>
 
-        {/* EDITORIAL DETAILS STAGE: Bottom 56% on Mobile | Right 50% (lg:col-span-6) on Desktop */}
-        <div className="h-[56%] lg:h-full lg:col-span-6 bg-[#FFFFFF] border-t lg:border-t-0 lg:border-l border-[#171717] px-4 py-3 sm:px-8 sm:py-5 lg:p-10 xl:p-12 flex flex-col justify-between overflow-hidden min-w-0">
-          {/* Top Row: Collection Eyebrow + Slide Counter */}
+        {/* DESKTOP LEFT & RIGHT CAROUSEL ARROWS */}
+        {slideCount > 1 && (
+          <>
+            <button
+              type="button"
+              onClick={goPrev}
+              aria-label="Previous festive candle slide"
+              className="hidden md:flex absolute left-3 xl:left-6 top-1/2 -translate-y-1/2 z-20 w-11 h-11 bg-[#064E3B]/85 border border-[#D8C3A5] text-[#FFFFFF] items-center justify-center cursor-pointer hover:bg-[#D8C3A5] hover:text-[#171717] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D8C3A5]"
+            >
+              <ChevronLeft className="w-5 h-5" strokeWidth={1.7} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={goNext}
+              aria-label="Next festive candle slide"
+              className="hidden md:flex absolute right-3 xl:right-6 top-1/2 -translate-y-1/2 z-20 w-11 h-11 bg-[#064E3B]/85 border border-[#D8C3A5] text-[#FFFFFF] items-center justify-center cursor-pointer hover:bg-[#D8C3A5] hover:text-[#171717] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D8C3A5]"
+            >
+              <ChevronRight className="w-5 h-5" strokeWidth={1.7} aria-hidden="true" />
+            </button>
+          </>
+        )}
+
+        {/* FOREGROUND STAGE OVER UNIFIED BACKDROP */}
+        <div className="relative z-10 max-w-[1360px] mx-auto h-full px-4 sm:px-8 md:px-16 xl:px-20 py-3 sm:py-5 lg:py-7 flex flex-col justify-between">
+          {/* Top Holiday Meta Strip */}
           <div className="flex items-center justify-between gap-3 shrink-0">
-            <p className="font-sans text-[10px] sm:text-xs font-semibold tracking-[0.18em] uppercase text-[#064E3B] truncate">
-              {activeSlide.eyebrow}
-            </p>
-            <span className="font-sans text-[11px] sm:text-xs font-semibold tracking-[0.14em] text-[#171717] tabular-nums shrink-0">
-              <span className="text-[#064E3B]">{formattedSlideIndex}</span>
-              <span className="mx-1">/</span>
+            <div className="flex items-center gap-2 min-w-0">
+              <FestiveStarIcon className="w-3 h-3 text-[#D8C3A5] shrink-0" />
+              <p className="font-sans text-[10px] sm:text-xs font-semibold tracking-[0.16em] uppercase text-[#D8C3A5] truncate">
+                {activeSlide.seasonTag} · {activeSlide.offerTag}
+              </p>
+            </div>
+            <span className="font-sans text-[11px] sm:text-xs font-semibold tracking-[0.16em] text-[#FFFFFF] tabular-nums shrink-0">
+              <span className="text-[#D8C3A5]">{formattedSlideIndex}</span>
+              <span className="mx-1 text-[#FFFFFF]/60">/</span>
               <span>{formattedSlideTotal}</span>
             </span>
           </div>
 
-          {/* Center Editorial Block */}
-          <div className="flex-1 flex flex-col justify-center min-h-0 py-1.5 sm:py-3 lg:py-4">
-            <h1
-              className="font-serif font-semibold text-[22px] sm:text-3xl lg:text-4xl xl:text-[48px] leading-[1.08] tracking-tight text-[#171717] line-clamp-2"
-              style={{ textWrap: 'balance' }}
-            >
-              {activeCandle.name}
-            </h1>
+          {/* MAIN HERO CONTENT: Text Left (md:col-span-7) · Product Right (md:col-span-5) */}
+          <div className="flex-1 min-h-0 flex flex-col justify-center md:grid md:grid-cols-12 md:items-center gap-3 sm:gap-5 lg:gap-10 py-1.5 sm:py-3">
+            {/* RIGHT ON DESKTOP / TOP COMPACT FRAME ON MOBILE: Product Showcase in Front of Holiday Background */}
+            <div className="md:order-2 md:col-span-5 flex items-center justify-center min-h-0 relative">
+              {/* Mobile Quick Prev / Next Arrows flanking product frame */}
+              {slideCount > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={goPrev}
+                    aria-label="Previous festive candle slide"
+                    className="md:hidden absolute left-0 top-1/2 -translate-y-1/2 z-20 w-9 h-9 bg-[#064E3B]/90 border border-[#D8C3A5] text-[#FFFFFF] flex items-center justify-center cursor-pointer active:bg-[#D8C3A5] active:text-[#171717] transition-colors"
+                  >
+                    <ChevronLeft className="w-4 h-4" strokeWidth={1.8} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={goNext}
+                    aria-label="Next festive candle slide"
+                    className="md:hidden absolute right-0 top-1/2 -translate-y-1/2 z-20 w-9 h-9 bg-[#064E3B]/90 border border-[#D8C3A5] text-[#FFFFFF] flex items-center justify-center cursor-pointer active:bg-[#D8C3A5] active:text-[#171717] transition-colors"
+                  >
+                    <ChevronRight className="w-4 h-4" strokeWidth={1.8} aria-hidden="true" />
+                  </button>
+                </>
+              )}
 
-            <p className="mt-1.5 sm:mt-3 font-sans text-xs sm:text-sm lg:text-[15px] leading-[1.45] sm:leading-[1.6] text-[#171717] line-clamp-2 max-w-xl">
-              {activeSlide.summary}
-            </p>
-
-            {/* Mobile Compact Price & Burn Time Strip */}
-            <div className="lg:hidden mt-2.5 sm:mt-3.5 border border-[#171717] grid grid-cols-12 bg-[#FFFFFF]">
-              <div className="col-span-7 px-2.5 py-1.5 sm:px-3 sm:py-2 bg-[#D8C3A5] border-r border-[#171717] flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 tabular-nums">
-                <span className="font-sans text-sm sm:text-base font-semibold text-[#171717]">
-                  {formatINR(activeCandle.price)}
-                </span>
-                {hasSale && originalPrice && (
-                  <span className="font-sans text-[11px] text-[#171717]/65 line-through">
-                    {formatINR(originalPrice)}
-                  </span>
-                )}
-                {hasSale && discountPct > 0 && (
-                  <span className="font-sans text-[10px] font-semibold tracking-[0.06em] uppercase text-[#064E3B]">
-                    {discountPct}% OFF
-                  </span>
-                )}
-              </div>
-              <div className="col-span-5 px-2.5 py-1.5 sm:px-3 sm:py-2 flex flex-col justify-center min-w-0">
-                <span className="font-sans text-[9px] font-semibold tracking-[0.12em] uppercase text-[#064E3B] leading-none">
-                  Burn Time
-                </span>
-                <span className="mt-0.5 font-sans text-[11px] sm:text-xs font-semibold text-[#171717] tabular-nums truncate">
-                  {activeCandle.specs.burnTime}
-                </span>
-              </div>
-            </div>
-
-            {/* Desktop Key Specs Strip (Burn Time · Weight · Price) */}
-            <dl className="hidden lg:grid lg:grid-cols-3 mt-5 border border-[#171717] bg-[#FFFFFF]">
-              <div className="p-3.5 border-r border-[#171717]">
-                <dt className="font-sans text-[10px] font-semibold tracking-[0.14em] uppercase text-[#064E3B]">
-                  Burn Time
-                </dt>
-                <dd className="mt-1 font-sans text-sm font-semibold text-[#171717] tabular-nums">
-                  {activeCandle.specs.burnTime}
-                </dd>
-              </div>
-              <div className="p-3.5 border-r border-[#171717]">
-                <dt className="font-sans text-[10px] font-semibold tracking-[0.14em] uppercase text-[#064E3B]">
-                  Net Weight
-                </dt>
-                <dd className="mt-1 font-sans text-sm font-semibold text-[#171717] tabular-nums">
-                  {primaryWeight}
-                </dd>
-              </div>
-              <div className="p-3.5 bg-[#D8C3A5]">
-                <dt className="font-sans text-[10px] font-semibold tracking-[0.14em] uppercase text-[#064E3B]">
-                  Price {hasSale && discountPct > 0 ? `(${discountPct}% OFF)` : ''}
-                </dt>
-                <dd className="mt-1 flex flex-wrap items-baseline gap-1.5 tabular-nums">
-                  <span className="font-sans text-base font-semibold text-[#171717]">
-                    {formatINR(activeCandle.price)}
-                  </span>
-                  {hasSale && originalPrice && (
-                    <span className="font-sans text-xs text-[#171717]/65 line-through">
-                      {formatINR(originalPrice)}
-                    </span>
-                  )}
-                </dd>
-              </div>
-            </dl>
-
-            {/* Desktop Dual Action Buttons */}
-            <div className="hidden lg:flex items-center gap-3 mt-6">
               <button
                 type="button"
                 onClick={() => onSelectCandle(activeCandle)}
-                className="min-h-[46px] px-7 bg-[#064E3B] border border-[#064E3B] text-[#FFFFFF] font-sans text-xs font-semibold tracking-[0.12em] uppercase inline-flex items-center justify-center gap-2 cursor-pointer hover:bg-[#171717] hover:border-[#171717] transition-colors whitespace-nowrap"
+                aria-label={`View ${activeCandle.name} product details`}
+                className="group relative w-[186px] sm:w-[235px] md:w-full md:max-w-[380px] lg:max-w-[430px] bg-[#FFFFFF]/95 p-1.5 sm:p-2.5 border border-[#D8C3A5] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D8C3A5] transition-transform duration-300 ease-out hover:-translate-y-0.5"
               >
-                <span>Shop This Piece</span>
-                <ArrowRight className="w-3.5 h-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
-              </button>
+                <HolidayCornerAccent position="tl" className="text-[#064E3B]/65 z-10" />
+                <HolidayCornerAccent position="tr" className="text-[#064E3B]/65 z-10" />
+                <HolidayCornerAccent position="bl" className="text-[#064E3B]/65 z-10" />
+                <HolidayCornerAccent position="br" className="text-[#064E3B]/65 z-10" />
 
-              <button
-                type="button"
-                onClick={onShopNow}
-                className="min-h-[46px] px-6 bg-[#FFFFFF] border border-[#171717] text-[#171717] font-sans text-xs font-semibold tracking-[0.12em] uppercase inline-flex items-center justify-center cursor-pointer hover:bg-[#171717] hover:text-[#FFFFFF] transition-colors whitespace-nowrap"
-              >
-                View All Candles
+                <div className="relative aspect-[4/3] md:aspect-[4/4] w-full bg-[#F8F5F0] overflow-hidden border border-[#171717]/15">
+                  {activeCandle.image ? (
+                    <img
+                      src={activeCandle.image}
+                      alt={`${activeCandle.name} — GLORYA Christmas & New Year handcrafted candle`}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center p-3">
+                      <CandleArtwork candle={activeCandle} fit="contain" />
+                    </div>
+                  )}
+                </div>
+
+                {/* Compact Caption Bar Inside Product Frame */}
+                <div className="pt-1.5 sm:pt-2 px-1 flex items-center justify-between gap-2 text-[#171717]">
+                  <span className="inline-flex items-center gap-1 font-sans text-[9px] sm:text-[10px] font-semibold tracking-[0.12em] uppercase text-[#064E3B] truncate">
+                    <PineSprigIcon className="w-3.5 h-2.5 shrink-0 hidden sm:inline" />
+                    <span className="truncate">{activeCandle.collection}</span>
+                  </span>
+                  <span className="font-sans text-[9px] sm:text-[10px] font-semibold tracking-[0.1em] uppercase text-[#171717] tabular-nums shrink-0">
+                    {discountPct}% OFF
+                  </span>
+                </div>
               </button>
+            </div>
+
+            {/* LEFT ON DESKTOP / BOTTOM ON MOBILE: Editorial Copy, Offer Specs & Actions */}
+            <div className="md:order-1 md:col-span-7 flex flex-col justify-center min-w-0 text-left">
+              <div className="hidden sm:flex items-center gap-2 text-[#D8C3A5] mb-2">
+                <PineSprigIcon className="w-5 h-3 -scale-x-100" />
+                <span className="font-sans text-[11px] font-semibold tracking-[0.18em] uppercase">
+                  Christmas &amp; New Year 2026 Collection
+                </span>
+                <PineSprigIcon className="w-5 h-3" />
+              </div>
+
+              <h1
+                className="font-serif font-semibold text-[24px] sm:text-4xl lg:text-[50px] xl:text-[56px] leading-[1.06] tracking-tight text-[#FFFFFF] line-clamp-2"
+                style={{ textWrap: 'balance' }}
+              >
+                {activeCandle.name}
+              </h1>
+
+              <p className="mt-1.5 sm:mt-3 font-sans text-xs sm:text-sm lg:text-[15px] leading-[1.5] sm:leading-[1.65] text-[#FFFFFF]/90 line-clamp-2 max-w-xl">
+                {activeSlide.summary}
+              </p>
+
+              {/* Festive Price & Craft Specs Bar */}
+              <div className="mt-2.5 sm:mt-5 grid grid-cols-12 border border-[#D8C3A5]/55 bg-[#171717]/65 backdrop-blur-xs max-w-xl">
+                <div className="col-span-7 sm:col-span-5 px-3 py-2 sm:px-4 sm:py-3 border-r border-[#D8C3A5]/40 flex flex-col justify-center">
+                  <span className="font-sans text-[9px] sm:text-[10px] font-semibold tracking-[0.14em] uppercase text-[#D8C3A5]">
+                    Holiday Offer · {discountPct}% OFF
+                  </span>
+                  <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 tabular-nums">
+                    <span className="font-sans text-base sm:text-xl font-semibold text-[#FFFFFF]">
+                      {formatINR(activeCandle.price)}
+                    </span>
+                    {hasSale && originalPrice && (
+                      <span className="font-sans text-xs text-[#D8C3A5]/75 line-through">
+                        {formatINR(originalPrice)}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="col-span-5 sm:col-span-4 px-3 py-2 sm:px-4 sm:py-3 sm:border-r sm:border-[#D8C3A5]/40 flex flex-col justify-center min-w-0">
+                  <span className="font-sans text-[9px] sm:text-[10px] font-semibold tracking-[0.14em] uppercase text-[#D8C3A5]">
+                    Burn Time
+                  </span>
+                  <span className="mt-0.5 font-sans text-xs sm:text-sm font-semibold text-[#FFFFFF] tabular-nums truncate">
+                    {activeCandle.specs.burnTime}
+                  </span>
+                </div>
+
+                <div className="hidden sm:flex sm:col-span-3 px-4 py-3 flex-col justify-center min-w-0">
+                  <span className="font-sans text-[10px] font-semibold tracking-[0.14em] uppercase text-[#D8C3A5]">
+                    Net Weight
+                  </span>
+                  <span className="mt-0.5 font-sans text-sm font-semibold text-[#FFFFFF] tabular-nums truncate">
+                    {primaryWeight}
+                  </span>
+                </div>
+              </div>
+
+              {/* Dual Action Buttons */}
+              <div className="mt-3 sm:mt-6 flex items-center gap-2 sm:gap-3">
+                <button
+                  type="button"
+                  onClick={() => onSelectCandle(activeCandle)}
+                  className="flex-1 sm:flex-none min-h-[42px] sm:min-h-[48px] px-4 sm:px-7 bg-[#D8C3A5] border border-[#D8C3A5] text-[#171717] font-sans text-[11px] sm:text-xs font-semibold tracking-[0.13em] uppercase inline-flex items-center justify-center gap-2 cursor-pointer hover:bg-[#FFFFFF] hover:border-[#FFFFFF] transition-colors whitespace-nowrap"
+                >
+                  <span>Shop This Piece</span>
+                  <ArrowRight className="w-3.5 h-3.5 shrink-0" strokeWidth={1.7} aria-hidden="true" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onShopNow}
+                  className="flex-1 sm:flex-none min-h-[42px] sm:min-h-[48px] px-4 sm:px-6 bg-[#171717]/40 border border-[#FFFFFF]/80 text-[#FFFFFF] font-sans text-[11px] sm:text-xs font-semibold tracking-[0.13em] uppercase inline-flex items-center justify-center cursor-pointer hover:bg-[#FFFFFF] hover:text-[#171717] transition-colors whitespace-nowrap"
+                >
+                  Shop All ({candles.length})
+                </button>
+              </div>
             </div>
           </div>
 
-          {/* Bottom Controls: Pinned Cleanly at Bottom on Both Mobile & Desktop */}
-          <div className="shrink-0 space-y-2 lg:space-y-3 lg:pt-4 lg:border-t lg:border-[#171717]">
-            {/* Mobile Action Row: View & Buy + Prev / Next */}
-            <div className="flex lg:hidden items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => onSelectCandle(activeCandle)}
-                className="flex-1 min-h-[42px] px-3 bg-[#064E3B] border border-[#064E3B] text-[#FFFFFF] font-sans text-[11px] font-semibold tracking-[0.12em] uppercase inline-flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[#171717] hover:border-[#171717] transition-colors whitespace-nowrap"
-              >
-                <span>View &amp; Buy</span>
-                <ArrowRight className="w-3.5 h-3.5 shrink-0" strokeWidth={1.7} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                onClick={goPrev}
-                aria-label="Previous slide"
-                className="min-h-[42px] px-2.5 border border-[#171717] bg-[#FFFFFF] text-[#171717] font-sans text-[11px] font-semibold tracking-[0.06em] uppercase inline-flex items-center justify-center gap-1 cursor-pointer active:bg-[#064E3B] active:text-[#FFFFFF] transition-colors shrink-0"
-              >
-                <ChevronLeft className="w-3.5 h-3.5 shrink-0" strokeWidth={1.7} aria-hidden="true" />
-                <span>Prev</span>
-              </button>
-              <button
-                type="button"
-                onClick={goNext}
-                aria-label="Next slide"
-                className="min-h-[42px] px-2.5 border border-[#171717] bg-[#FFFFFF] text-[#171717] font-sans text-[11px] font-semibold tracking-[0.06em] uppercase inline-flex items-center justify-center gap-1 cursor-pointer active:bg-[#064E3B] active:text-[#FFFFFF] transition-colors shrink-0"
-              >
-                <span>Next</span>
-                <ChevronRight className="w-3.5 h-3.5 shrink-0" strokeWidth={1.7} aria-hidden="true" />
-              </button>
-            </div>
-
-            {/* Desktop Prev / Next + Live Catalog Link */}
-            <div className="hidden lg:flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={goPrev}
-                  aria-label="Previous slide"
-                  className="min-h-[40px] px-4 border border-[#171717] bg-[#FFFFFF] text-[#171717] font-sans text-xs font-semibold tracking-[0.1em] uppercase inline-flex items-center gap-1.5 cursor-pointer hover:bg-[#064E3B] hover:border-[#064E3B] hover:text-[#FFFFFF] transition-colors"
-                >
-                  <ChevronLeft className="w-4 h-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
-                  <span>Prev</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={goNext}
-                  aria-label="Next slide"
-                  className="min-h-[40px] px-4 border border-[#171717] bg-[#FFFFFF] text-[#171717] font-sans text-xs font-semibold tracking-[0.1em] uppercase inline-flex items-center gap-1.5 cursor-pointer hover:bg-[#064E3B] hover:border-[#064E3B] hover:text-[#FFFFFF] transition-colors"
-                >
-                  <span>Next</span>
-                  <ChevronRight className="w-4 h-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
-                </button>
-              </div>
-
-              <span className="font-sans text-[11px] font-semibold tracking-[0.12em] uppercase text-[#171717] tabular-nums">
-                {candles.length} Handcrafted Creations
+          {/* Bottom Progress Indicator Bar & Slide Selectors */}
+          <div className="shrink-0 pt-2 border-t border-[#D8C3A5]/30 flex flex-col gap-1.5">
+            <div className="hidden sm:flex items-center justify-between text-[11px] font-sans tracking-[0.12em] uppercase text-[#D8C3A5]">
+              <span>Complimentary Holiday Gift Box &amp; Handwritten Note</span>
+              <span className="tabular-nums text-[#FFFFFF]/85">
+                {candles.length} Handcrafted Creations · Flat 30% OFF
               </span>
             </div>
 
-            {/* 5-Segment Horizontal Progress Bar (#064E3B active, #D8C3A5 inactive) */}
             <div
               role="tablist"
-              aria-label="Choose featured product slide"
+              aria-label="Choose Christmas and New Year featured slide"
               className="grid gap-1.5 sm:gap-2"
               style={{ gridTemplateColumns: `repeat(${slideCount}, minmax(0, 1fr))` }}
             >
@@ -399,13 +418,15 @@ export function EditorialHero({
                     type="button"
                     role="tab"
                     aria-selected={isCurrent}
-                    aria-label={`Go to slide ${idx + 1}: ${slide.candle.name}`}
+                    aria-label={`Slide ${idx + 1}: ${slide.candle.name}`}
                     onClick={() => setActiveIndex(idx)}
-                    className="py-1 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#064E3B]"
+                    className="py-1 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#D8C3A5]"
                   >
                     <span
                       className={`block w-full h-1.5 transition-colors ${
-                        isCurrent ? 'bg-[#064E3B]' : 'bg-[#D8C3A5] hover:bg-[#171717]'
+                        isCurrent
+                          ? 'bg-[#D8C3A5]'
+                          : 'bg-[#FFFFFF]/30 hover:bg-[#FFFFFF]/65'
                       }`}
                     />
                   </button>
@@ -414,8 +435,40 @@ export function EditorialHero({
             </div>
           </div>
         </div>
+      </section>
+
+      {/* FULL-WIDTH CHRISTMAS & NEW YEAR 30% OFF HOLIDAY RIBBON */}
+      <div
+        aria-label="Christmas and New Year Sale Highlights"
+        className="bg-[#064E3B] text-[#FFFFFF] border-b border-[#171717]"
+      >
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 text-center">
+          <span className="inline-flex items-center gap-2 font-sans text-[10px] sm:text-[11px] font-semibold tracking-[0.14em] uppercase text-[#D8C3A5]">
+            <FestiveStarIcon className="w-2.5 h-2.5 shrink-0" />
+            <span>Christmas &amp; New Year 2026 Sale</span>
+          </span>
+          <span className="hidden sm:inline text-[#D8C3A5]/45" aria-hidden="true">
+            |
+          </span>
+          <span className="font-sans text-[10px] sm:text-[11px] font-semibold tracking-[0.14em] uppercase text-[#FFFFFF]">
+            Flat 30% OFF Sitewide — Auto Applied
+          </span>
+          <span className="hidden md:inline text-[#D8C3A5]/45" aria-hidden="true">
+            |
+          </span>
+          <span className="hidden md:inline-flex items-center gap-1.5 font-sans text-[11px] font-medium tracking-[0.12em] uppercase text-[#FFFFFF]/90">
+            <PineSprigIcon className="w-4 h-2.5 text-[#D8C3A5]" />
+            <span>Eco-Luxe Festive Kraft Packaging &amp; Gift Note</span>
+          </span>
+          <span className="hidden xl:inline text-[#D8C3A5]/45" aria-hidden="true">
+            |
+          </span>
+          <span className="hidden xl:inline font-sans text-[11px] font-medium tracking-[0.12em] uppercase text-[#D8C3A5]">
+            Free Pan-India Prepaid Delivery
+          </span>
+        </div>
       </div>
-    </section>
+    </>
   );
 }
 
@@ -450,15 +503,19 @@ export function MostLovedSection({
     >
       <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-10 py-12 sm:py-20 lg:py-24">
         <div className="text-center max-w-xl mx-auto">
+          <p className="font-sans text-[10px] sm:text-[11px] font-semibold tracking-[0.18em] uppercase text-[#064E3B]">
+            Christmas &amp; New Year Favorites · Flat 30% OFF
+          </p>
           <h2
             id="most-loved-heading"
-            className="font-serif font-semibold text-3xl sm:text-4xl lg:text-[44px] leading-[1.1] tracking-tight text-[#171717]"
+            className="mt-2 font-serif font-semibold text-3xl sm:text-4xl lg:text-[44px] leading-[1.1] tracking-tight text-[#171717]"
           >
             Most Loved Candles
           </h2>
           <p className="mt-2 font-serif italic text-lg sm:text-xl text-[#064E3B]">
-            A new light for quiet moments.
+            A warm holiday glow for Christmas evenings &amp; New Year gatherings.
           </p>
+          <FestiveSectionDivider tone="emerald" className="mt-4" />
         </div>
 
         <div className="mt-8 sm:mt-12 grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 lg:gap-7">
@@ -547,7 +604,7 @@ function SpotlightRow({
               type="button"
               onClick={() => onSelectCandle(candle)}
               aria-label={`Explore ${candle.name}`}
-              className="group block w-full aspect-[4/4] sm:aspect-[4/4] max-h-[540px] bg-[#D8C3A5] border border-[#171717] cursor-pointer overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#064E3B]"
+              className="group relative block w-full aspect-[4/4] sm:aspect-[4/4] max-h-[540px] bg-[#D8C3A5] border border-[#171717] cursor-pointer overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#064E3B]"
             >
               <CandleArtwork candle={candle} fit="contain" />
             </button>
@@ -559,8 +616,11 @@ function SpotlightRow({
               imageSide === 'right' ? 'lg:order-1 lg:pr-6' : 'lg:order-2 lg:pl-6'
             }`}
           >
-            <p className="font-sans text-[11px] font-semibold tracking-[0.16em] text-[#064E3B] uppercase">
-              {indexLabel} · {candle.collection}
+            <p className="inline-flex items-center gap-1.5 font-sans text-[11px] font-semibold tracking-[0.16em] text-[#064E3B] uppercase">
+              <FestiveStarIcon className="w-3 h-3 shrink-0" />
+              <span>
+                {indexLabel} · {candle.collection}
+              </span>
             </p>
 
             <h2
@@ -582,7 +642,7 @@ function SpotlightRow({
               </span>
               {hasSale && discountPct > 0 && (
                 <span className="font-sans text-xs font-semibold tracking-[0.1em] text-[#064E3B] uppercase tabular-nums">
-                  ({discountPct}% OFF)
+                  ({discountPct}% OFF · Holiday Sale)
                 </span>
               )}
             </div>
@@ -647,7 +707,7 @@ export function FeaturedProductSpotlights({
       {spotlightOne && (
         <SpotlightRow
           candle={spotlightOne}
-          indexLabel="Featured Product"
+          indexLabel="Christmas Spotlight"
           imageSide="left"
           surfaceClass="bg-[#D8C3A5]"
           onSelectCandle={onSelectCandle}
@@ -657,7 +717,7 @@ export function FeaturedProductSpotlights({
       {spotlightTwo && (
         <SpotlightRow
           candle={spotlightTwo}
-          indexLabel="Featured Product"
+          indexLabel="New Year 2026 Spotlight"
           imageSide="right"
           surfaceClass="bg-[#FFFFFF]"
           onSelectCandle={onSelectCandle}
@@ -701,15 +761,19 @@ export function PremiumGiftingSection({
     >
       <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-10 py-12 sm:py-20 lg:py-24">
         <div className="text-center max-w-xl mx-auto">
+          <p className="font-sans text-[10px] sm:text-[11px] font-semibold tracking-[0.18em] uppercase text-[#064E3B]">
+            Secret Santa · Christmas &amp; New Year Gifts
+          </p>
           <h2
             id="gifting-corner-heading"
-            className="font-serif font-semibold text-3xl sm:text-4xl lg:text-[44px] leading-[1.1] tracking-tight text-[#171717]"
+            className="mt-2 font-serif font-semibold text-3xl sm:text-4xl lg:text-[44px] leading-[1.1] tracking-tight text-[#171717]"
           >
             The Premium Gifting Corner
           </h2>
           <p className="mt-2 font-sans text-sm sm:text-base text-[#171717]">
-            Ready-to-gift sculptural candles &amp; festive sets under ₹499 — 30% OFF applied.
+            Ready-to-gift sculptural candles &amp; festive sets under ₹499 — Flat 30% OFF applied.
           </p>
+          <FestiveSectionDivider tone="emerald" className="mt-4" />
         </div>
 
         <div className="mt-8 sm:mt-12 grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 lg:gap-7">
@@ -763,7 +827,7 @@ export function ShopByCollectionSection({
     {
       slug: 'festive',
       title: 'Festive Collection',
-      subtitle: 'Winter Vessels, Mithai Sets & Seasonal Editions',
+      subtitle: 'Christmas Vessels, New Year Sets & Seasonal Editions',
       candle: byId('glorya-05') ?? byId('glorya-07'),
     },
     {
@@ -793,15 +857,19 @@ export function ShopByCollectionSection({
     >
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-14 sm:py-20 lg:py-24">
         <div className="text-center max-w-xl mx-auto">
+          <p className="font-sans text-[10px] sm:text-[11px] font-semibold tracking-[0.18em] uppercase text-[#064E3B]">
+            Curated Holiday Moods · 30% OFF Everything
+          </p>
           <h2
             id="shop-by-collection-heading"
-            className="font-serif font-semibold text-3xl sm:text-4xl lg:text-[44px] leading-[1.1] tracking-tight text-[#171717]"
+            className="mt-2 font-serif font-semibold text-3xl sm:text-4xl lg:text-[44px] leading-[1.1] tracking-tight text-[#171717]"
           >
             Shop by Collection
           </h2>
           <p className="mt-2 font-serif italic text-lg sm:text-xl text-[#064E3B]">
-            Explore by form, scent family, and mood.
+            Explore by form, scent family, and festive celebration.
           </p>
+          <FestiveSectionDivider tone="emerald" className="mt-4" />
         </div>
 
         <div className="mt-10 sm:mt-12 grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 lg:gap-7">
@@ -837,7 +905,7 @@ export function ShopByCollectionSection({
 }
 
 /* ============================================================================
- * 6. SECTION 6 — "SECRET SANTA & FESTIVE GIFTING" BANNER
+ * 6. SECTION 6 — "CHRISTMAS & NEW YEAR 2026 GIFTING" BANNER
  * ========================================================================== */
 
 interface FestiveGiftingBannerProps {
@@ -852,10 +920,10 @@ export function FestiveGiftingBanner({ onShopNow }: FestiveGiftingBannerProps) {
     >
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-14 sm:py-20">
         <div className="bg-[#FFFFFF] border border-[#171717] grid grid-cols-1 lg:grid-cols-12 items-stretch overflow-hidden">
-          <div className="lg:col-span-7 relative min-h-[260px] sm:min-h-[360px] lg:min-h-[420px] bg-[#D8C3A5] border-b lg:border-b-0 lg:border-r border-[#171717]">
+          <div className="lg:col-span-7 relative min-h-[260px] sm:min-h-[360px] lg:min-h-[430px] bg-[#064E3B] border-b lg:border-b-0 lg:border-r border-[#171717]">
             <img
               src={GIFTING_BANNER_IMAGE}
-              alt="GLORYA complimentary gift-ready kraft boxes with spiced citrus wooden bowl candle, sculpted bubble candles, and handwritten holiday note card"
+              alt="GLORYA Christmas and New Year 2026 eco-luxe kraft gift boxes tied with emerald satin ribbons alongside glowing handcrafted candles and evergreen wreath"
               loading="lazy"
               decoding="async"
               referrerPolicy="no-referrer"
@@ -864,8 +932,9 @@ export function FestiveGiftingBanner({ onShopNow }: FestiveGiftingBannerProps) {
           </div>
 
           <div className="lg:col-span-5 p-7 sm:p-10 lg:p-12 flex flex-col justify-center bg-[#FFFFFF]">
-            <p className="font-sans text-[11px] font-semibold tracking-[0.16em] text-[#064E3B] uppercase">
-              Secret Santa &amp; Festive Gifting · 30% OFF
+            <p className="inline-flex items-center gap-1.5 font-sans text-[11px] font-semibold tracking-[0.16em] text-[#064E3B] uppercase">
+              <FestiveStarIcon className="w-3 h-3 shrink-0" />
+              <span>Christmas &amp; New Year Gifting · Flat 30% OFF</span>
             </p>
 
             <h2
@@ -877,16 +946,17 @@ export function FestiveGiftingBanner({ onShopNow }: FestiveGiftingBannerProps) {
             </h2>
 
             <p className="mt-4 font-sans text-sm leading-[1.7] text-[#171717]">
-              Every GLORYA holiday order arrives nestled in complimentary eco-luxe kraft packaging with cream crinkle cushioning. Add a complimentary handwritten gift note right inside your shopping bag before checkout.
+              Celebrate Christmas Eve and welcome New Year 2026 with Flat 30% OFF sitewide. Every GLORYA order arrives nestled in complimentary eco-luxe kraft packaging with cream crinkle cushioning and a handwritten festive note card inside your bag.
             </p>
 
             <div className="mt-7">
               <button
                 type="button"
                 onClick={onShopNow}
-                className="min-h-[48px] px-9 bg-[#064E3B] border border-[#064E3B] text-[#FFFFFF] font-sans text-xs font-semibold tracking-[0.14em] uppercase cursor-pointer hover:bg-[#171717] hover:border-[#171717] transition-colors whitespace-nowrap"
+                className="min-h-[48px] px-9 bg-[#064E3B] border border-[#064E3B] text-[#FFFFFF] font-sans text-xs font-semibold tracking-[0.14em] uppercase inline-flex items-center gap-2 cursor-pointer hover:bg-[#171717] hover:border-[#171717] transition-colors whitespace-nowrap"
               >
-                SHOP NOW
+                <span>SHOP HOLIDAY SALE</span>
+                <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.7} aria-hidden="true" />
               </button>
             </div>
           </div>

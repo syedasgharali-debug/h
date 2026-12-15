@@ -15,6 +15,7 @@ import {
   WHATSAPP_CONCIERGE_URL,
   WhatsAppIcon,
 } from './SocialIcons';
+import { FestiveStarIcon } from './FestiveMotifs';
 
 export type ActiveNavSection =
   | 'home'
@@ -158,17 +159,22 @@ export function Navbar({
 
   return (
     <>
-      {/* Top Announcement Bar */}
+      {/* Top Christmas & New Year Announcement Bar */}
       <div className="no-print bg-[#064E3B] text-[#FFFFFF] border-b border-[#171717]">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 min-h-[34px] py-1.5 flex items-center justify-center text-center">
-          <p className="font-sans text-[10px] sm:text-[11px] font-medium tracking-[0.1em] text-[#FFFFFF]">
-            <span className="hidden sm:inline">
-              Free Shipping Pan-India | Enjoy 30% OFF Sitewide — Applied Automatically
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-10 min-h-[34px] py-1.5 flex items-center justify-center gap-2 text-center">
+          <FestiveStarIcon className="w-2.5 h-2.5 text-[#D8C3A5] shrink-0" />
+          <p className="font-sans text-[10px] sm:text-[11px] font-medium tracking-[0.11em] uppercase text-[#FFFFFF]">
+            <span className="hidden md:inline">
+              Christmas &amp; New Year 2026 Sale · Flat 30% OFF Sitewide · Free Pan-India Prepaid Shipping
+            </span>
+            <span className="hidden sm:inline md:hidden">
+              Christmas &amp; New Year Sale · Flat 30% OFF · Free Pan-India Shipping
             </span>
             <span className="sm:hidden">
-              Free Shipping Pan-India | 30% OFF Sitewide
+              Christmas &amp; New Year · Flat 30% OFF
             </span>
           </p>
+          <FestiveStarIcon className="w-2.5 h-2.5 text-[#D8C3A5] shrink-0" />
         </div>
       </div>
 

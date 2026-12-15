@@ -7,6 +7,7 @@ import {
   INSTAGRAM_URL,
   InstagramIcon,
 } from './SocialIcons';
+import { FestiveSectionDivider } from './FestiveMotifs';
 
 interface FooterProps {
   totalProducts: number;
@@ -59,6 +60,21 @@ export function Footer({
 
   return (
     <footer className="no-print bg-[#171717] text-[#FFFFFF] border-t border-[#171717]">
+      {/* Christmas & New Year 2026 Festive Greeting Strip */}
+      <div className="bg-[#064E3B] border-b border-[#D8C3A5]/35">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
+          <div className="flex items-center gap-3">
+            <FestiveSectionDivider tone="champagne" className="hidden sm:inline-flex" />
+            <p className="font-serif italic text-base sm:text-lg text-[#FFFFFF]">
+              Wishing you a luminous Christmas &amp; a joyful New Year 2026.
+            </p>
+          </div>
+          <p className="font-sans text-[10px] sm:text-[11px] font-semibold tracking-[0.14em] uppercase text-[#D8C3A5]">
+            Flat 30% OFF Holiday Sale · Live Sitewide
+          </p>
+        </div>
+      </div>
+
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-14 sm:py-16">
         {/* Clean 3-Column Footer Grid */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-10 lg:gap-14">
