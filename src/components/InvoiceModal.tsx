@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 import { Check, Copy, Download, Printer, X } from 'lucide-react';
 import { formatINR } from '../data/candles';
 import {
-  calculateGstBreakdown,
   calculateOrderSavings,
   formatOrderDate,
   Order,
@@ -39,7 +38,6 @@ export function InvoiceModal({ order, onClose }: InvoiceModalProps) {
 
   if (!order) return null;
 
-  const gst = calculateGstBreakdown(order.subtotal);
   const { compareAtSubtotal, discountSavings, discountPercent } =
     calculateOrderSavings(order);
 
@@ -80,7 +78,7 @@ export function InvoiceModal({ order, onClose }: InvoiceModalProps) {
       discountSavings > 0
         ? `Holiday Savings (${discountPercent}% OFF): -${formatINR(discountSavings)}`
         : null,
-      `Subtotal (Incl. 18% GST): ${formatINR(order.subtotal)}`,
+      `Subtotal: ${formatINR(order.subtotal)}`,
       `Shipping: ${order.shippingFee === 0 ? 'Complimentary' : formatINR(order.shippingFee)}`,
       `Grand Total: ${formatINR(order.grandTotal)}`,
       `Payment: ${order.paymentMethod} (${order.paymentStatus})`,
@@ -116,13 +114,13 @@ export function InvoiceModal({ order, onClose }: InvoiceModalProps) {
       className="print-invoice-root fixed inset-0 z-[60] bg-[#171717]/45 overflow-y-auto p-3 sm:p-6 flex items-start justify-center"
       role="dialog"
       aria-modal="true"
-      aria-label={`Tax Invoice and Receipt ${order.invoiceNumber}`}
+      aria-label={`Order Invoice and Receipt ${order.invoiceNumber}`}
     >
       <div className="print-invoice-sheet w-full max-w-3xl bg-[#FFFFFF] text-[#171717] border border-[#171717] my-4">
         {/* Action Toolbar (Hidden when printing) */}
         <div className="no-print px-5 sm:px-8 py-4 bg-[#D8C3A5] border-b border-[#171717] flex flex-wrap items-center justify-between gap-3">
           <div className="text-xs font-semibold tracking-[0.1em] text-[#171717] tabular-nums">
-            TAX INVOICE &amp; RECEIPT · {order.invoiceNumber}
+            ORDER INVOICE &amp; RECEIPT · {order.invoiceNumber}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -197,8 +195,6 @@ export function InvoiceModal({ order, onClose }: InvoiceModalProps) {
                 <br />
                 Raipur, Chhattisgarh 492001, India
                 <br />
-                GSTIN: 22AABCG4821K1Z5 · State Code: 22
-                <br />
                 Phone / WhatsApp:{' '}
                 <span className="tabular-nums">{GLORYA_WHATSAPP_DISPLAY}</span> ·{' '}
                 {GLORYA_ORDER_EMAIL}
@@ -207,7 +203,7 @@ export function InvoiceModal({ order, onClose }: InvoiceModalProps) {
 
             <div className="sm:text-right text-xs space-y-1.5">
               <p className="font-serif text-2xl font-semibold text-[#171717]">
-                TAX INVOICE &amp; RECEIPT
+                ORDER INVOICE &amp; RECEIPT
               </p>
               <p className="tabular-nums">
                 <span className="font-semibold">Invoice No:</span> {order.invoiceNumber}
@@ -296,7 +292,7 @@ export function InvoiceModal({ order, onClose }: InvoiceModalProps) {
                 </dl>
               </div>
               <p className="mt-4 pt-3 border-t border-[#171717] text-[11px] text-[#171717]">
-                Place of Supply: {order.shipping.state} · HSN Code: 3406 (Handcrafted Candles)
+                Delivery State: {order.shipping.state} · Handcrafted GLORYA Candles
               </p>
             </div>
           </div>
@@ -381,28 +377,12 @@ export function InvoiceModal({ order, onClose }: InvoiceModalProps) {
                     </div>
                   </>
                 )}
-                <div className="flex justify-between pt-2 border-t border-[#D8C3A5]">
-                  <span>Taxable Value</span>
-                  <span className="tabular-nums">
-                    ₹
-                    {gst.taxableValue.toLocaleString('en-IN', {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span>CGST @ 9% + SGST @ 9%</span>
-                  <span className="tabular-nums">
-                    ₹
-                    {gst.totalTax.toLocaleString('en-IN', {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                  </span>
-                </div>
-                <div className="flex justify-between pt-2 border-t border-[#171717]">
-                  <span>Subtotal (Incl. 18% GST)</span>
+                <div
+                  className={`flex justify-between ${
+                    discountSavings > 0 ? 'pt-2 border-t border-[#171717]' : ''
+                  }`}
+                >
+                  <span>Subtotal</span>
                   <span className="tabular-nums font-medium">{formatINR(order.subtotal)}</span>
                 </div>
                 <div className="flex justify-between">
@@ -422,12 +402,12 @@ export function InvoiceModal({ order, onClose }: InvoiceModalProps) {
           {/* Declaration Footer */}
           <div className="pt-5 border-t border-[#171717] flex flex-col sm:flex-row justify-between gap-4 text-[11px] text-[#171717]">
             <p className="max-w-md leading-relaxed">
-              Certified that the particulars given above are true and correct. All prices are
-              inclusive of 18% Goods and Services Tax (9% CGST + 9% SGST).
+              Certified that the particulars given above are true and correct. Thank you for
+              shopping with GLORYA Candles.
             </p>
             <div className="sm:text-right">
               <p className="font-serif italic text-base">For GLORYA Candles</p>
-              <p className="mt-1">Authorized Signatory · Computer Generated Tax Invoice</p>
+              <p className="mt-1">Authorized Signatory · Computer Generated Order Invoice</p>
             </div>
           </div>
         </div>

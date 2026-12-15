@@ -774,7 +774,7 @@ export default function App() {
       : null;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#D8C3A5] text-[#171717] overflow-x-clip">
+    <div className="min-h-screen flex flex-col bg-[#FAF7F2] text-[#171717] overflow-x-clip">
       <SnowOverlay />
 
       <Navbar
@@ -802,14 +802,15 @@ export default function App() {
       <main className="flex-1">
         {route.view === 'home' && (
           <>
-            {/* 1. 3-Slide Editorial Product Hero Carousel */}
+            {/* 1. Full-Bleed Luxury Candle Hero Carousel */}
             <EditorialHero
               candles={managedCandles}
               onShopNow={() => goShop()}
               onSelectCandle={goProduct}
+              onNavigateCollection={goCollection}
             />
 
-            {/* 2. Section 1 — Most Loved Candles */}
+            {/* 2. Most Loved — Edge-to-Edge 4-Column Grid */}
             <MostLovedSection
               candles={managedCandles}
               onSelectCandle={goProduct}
@@ -817,16 +818,24 @@ export default function App() {
               onViewAll={() => goShop()}
             />
 
-            {/* 3. Section 2 & 3 — Two Featured Product Split Spotlights */}
+            {/* 3. Shop by Collection — Full-Bleed Visual Tiles */}
+            <ShopByCollectionSection
+              candles={managedCandles}
+              onNavigateCollection={goCollection}
+            />
+
+            {/* 4. Craftsmanship & Home Styling Lookbook Diptych */}
             <FeaturedProductSpotlights
               candles={managedCandles}
               onSelectCandle={goProduct}
               onAddToCart={(candle) =>
                 handleAddToCart(candle, 1, undefined, { openCart: true })
               }
+              onNavigateCraftsmanship={goCraftsmanship}
+              onNavigateCollection={goCollection}
             />
 
-            {/* 4. Section 4 — The Premium Gifting Corner */}
+            {/* 5. Curated Gifts — Compact 4-Column Grid */}
             <PremiumGiftingSection
               candles={managedCandles}
               onSelectCandle={goProduct}
@@ -834,13 +843,7 @@ export default function App() {
               onNavigateGifts={() => goCollection('gifts-under-499')}
             />
 
-            {/* 5. Section 5 — Shop by Collection (4-Card Visual Grid) */}
-            <ShopByCollectionSection
-              candles={managedCandles}
-              onNavigateCollection={goCollection}
-            />
-
-            {/* 6. Section 6 — Secret Santa & Festive Gifting Banner */}
+            {/* 6. Full-Bleed Festive Gifting Banner */}
             <FestiveGiftingBanner onShopNow={() => goCollection('gift-sets')} />
           </>
         )}

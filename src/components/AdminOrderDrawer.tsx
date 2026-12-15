@@ -301,7 +301,7 @@ export function AdminOrderDrawer({
           {/* Totals Summary */}
           <dl className="p-4 bg-[#FFFFFF] border border-[#171717] space-y-2">
             <div className="flex justify-between">
-              <dt>Subtotal (Incl. 18% GST)</dt>
+              <dt>Subtotal</dt>
               <dd className="tabular-nums font-medium">{formatINR(order.subtotal)}</dd>
             </div>
             {discountSavings > 0 && (

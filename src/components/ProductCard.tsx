@@ -12,9 +12,9 @@ interface ProductCardProps {
 }
 
 /**
- * GLORYA Luxury Product Card:
- * - Desktop (lg+): Ultra-clean 3-element editorial card (unchanged).
- * - Mobile (< lg): Compact 2-column catalogue card with instant + Add (#064E3B) and Details (#171717 border) actions.
+ * GLORYA Visual-First Product Card:
+ * Edge-to-edge 4:5 full-bleed candle photography with minimal typography
+ * and unobtrusive quick-add action.
  */
 export function ProductCard({ candle, onSelect, onQuickAdd }: ProductCardProps) {
   const [justAdded, setJustAdded] = useState(false);
@@ -27,7 +27,8 @@ export function ProductCard({ candle, onSelect, onQuickAdd }: ProductCardProps) 
       ? Math.round(((originalPrice - candle.price) / originalPrice) * 100)
       : 0;
 
-  const handleMobileQuickAdd = () => {
+  const handleQuickAdd = (e: React.MouseEvent) => {
+    e.stopPropagation();
     if (!available || !onQuickAdd) return;
     onQuickAdd(candle);
     setJustAdded(true);
@@ -35,54 +36,90 @@ export function ProductCard({ candle, onSelect, onQuickAdd }: ProductCardProps) 
   };
 
   return (
-    <article className="group min-w-0 bg-[#FFFFFF] border border-[#171717] flex flex-col transition-transform duration-200 ease-out hover:-translate-y-0.5">
+    <article className="group min-w-0 bg-[#FFFFFF] border border-[#171717]/15 hover:border-[#171717]/50 flex flex-col transition-colors duration-200">
+      <div className="relative w-full aspect-[4/5] bg-[#F2ECE3] overflow-hidden">
+        <button
+          type="button"
+          onClick={() => onSelect(candle)}
+          aria-label={`View ${candle.name} — ${formatINR(candle.price)}`}
+          className="block w-full h-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#064E3B]"
+        >
+          <CandleArtwork candle={candle} compact fit="cover" />
+        </button>
+
+        {/* Desktop Quick Add bar revealed smoothly on hover */}
+        {onQuickAdd && (
+          <button
+            type="button"
+            onClick={handleQuickAdd}
+            disabled={!available}
+            aria-label={available ? `Quick add ${candle.name} to bag` : `${candle.name} is sold out`}
+            className={`hidden lg:flex absolute inset-x-0 bottom-0 min-h-[40px] px-3 items-center justify-center gap-1.5 font-sans text-[11px] font-semibold tracking-[0.12em] uppercase transition-all duration-200 ${
+              !available
+                ? 'bg-[#171717]/80 text-[#FFFFFF] cursor-not-allowed opacity-100'
+                : justAdded
+                  ? 'bg-[#064E3B] text-[#FFFFFF] opacity-100'
+                  : 'bg-[#171717]/88 text-[#FFFFFF] hover:bg-[#064E3B] cursor-pointer opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
+            }`}
+          >
+            {!available ? (
+              <span>Sold Out</span>
+            ) : justAdded ? (
+              <>
+                <Check className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                <span>Added</span>
+              </>
+            ) : (
+              <>
+                <Plus className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                <span>Quick Add</span>
+              </>
+            )}
+          </button>
+        )}
+      </div>
+
+      {/* Minimal Product Title + Price Row */}
       <button
         type="button"
         onClick={() => onSelect(candle)}
-        aria-label={`${candle.name} — ${formatINR(candle.price)}${
-          hasSale && discountPct > 0 ? ` (${discountPct}% off)` : ''
-        }`}
-        className="w-full flex-1 flex flex-col text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#064E3B]"
+        className="w-full px-2.5 py-2.5 sm:px-3.5 sm:py-3 flex-1 flex flex-col justify-between gap-1 text-left bg-[#FFFFFF] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#064E3B]"
       >
-        <div className="w-full aspect-[3/4] bg-[#D8C3A5] border-b border-[#171717] flex items-center justify-center">
-          <CandleArtwork candle={candle} compact fit="contain" />
-        </div>
+        <h3 className="font-serif font-semibold text-[15px] sm:text-[17px] lg:text-[18px] leading-[1.2] tracking-tight text-[#171717] group-hover:text-[#064E3B] transition-colors line-clamp-1">
+          {candle.name}
+        </h3>
 
-        <div className="w-full px-2.5 py-2.5 sm:px-3.5 sm:py-3.5 lg:px-4 lg:py-4 flex-1 flex flex-col justify-between gap-1.5 lg:gap-2 bg-[#FFFFFF]">
-          <h3 className="font-serif font-semibold text-[15px] sm:text-lg lg:text-[20px] leading-[1.2] lg:leading-[1.22] tracking-tight text-[#171717] group-hover:text-[#064E3B] transition-colors line-clamp-2 lg:line-clamp-none">
-            {candle.name}
-          </h3>
-
-          <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-            {hasSale && originalPrice && (
-              <span className="font-sans text-[10px] sm:text-xs text-[#171717]/60 line-through tabular-nums">
-                {formatINR(originalPrice)}
-              </span>
-            )}
-            <span className="font-sans text-[13px] sm:text-[15px] font-semibold text-[#171717] tabular-nums">
-              {formatINR(candle.price)}
+        <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 tabular-nums">
+          <span className="font-sans text-[13px] sm:text-sm font-semibold text-[#171717]">
+            {formatINR(candle.price)}
+          </span>
+          {hasSale && originalPrice && (
+            <span className="font-sans text-[11px] text-[#171717]/50 line-through">
+              {formatINR(originalPrice)}
             </span>
-            {hasSale && discountPct > 0 && (
-              <span className="font-sans text-[9px] sm:text-[11px] font-semibold tracking-[0.05em] sm:tracking-[0.06em] text-[#064E3B] uppercase tabular-nums">
-                · {discountPct}% OFF
-              </span>
-            )}
-          </div>
+          )}
+          {hasSale && discountPct > 0 && (
+            <span className="font-sans text-[10px] font-semibold tracking-[0.04em] text-[#064E3B] uppercase">
+              {discountPct}% OFF
+            </span>
+          )}
         </div>
       </button>
 
-      {/* Mobile-Only (< lg) Compact Quick-Add & Details Actions — Desktop (lg+) stays 100% unchanged */}
+      {/* Mobile Compact Single Quick-Add Bar */}
       {onQuickAdd && (
-        <div className="lg:hidden px-2.5 pb-2.5 pt-0 sm:px-3.5 sm:pb-3 grid grid-cols-2 gap-1.5 bg-[#FFFFFF]">
+        <div className="lg:hidden px-2.5 pb-2.5 sm:px-3.5 sm:pb-3 bg-[#FFFFFF]">
           <button
             type="button"
-            onClick={handleMobileQuickAdd}
+            onClick={handleQuickAdd}
             disabled={!available}
             aria-label={available ? `Add ${candle.name} to bag` : `${candle.name} is sold out`}
-            className={`min-h-[34px] px-1.5 border font-sans text-[10px] sm:text-[11px] font-semibold tracking-[0.04em] uppercase inline-flex items-center justify-center gap-1 whitespace-nowrap transition-colors ${
+            className={`w-full min-h-[34px] px-2 border font-sans text-[10px] sm:text-[11px] font-semibold tracking-[0.08em] uppercase inline-flex items-center justify-center gap-1 whitespace-nowrap transition-colors ${
               !available
-                ? 'bg-[#D8C3A5] border-[#171717] text-[#171717] cursor-not-allowed'
-                : 'bg-[#064E3B] border-[#064E3B] text-[#FFFFFF] cursor-pointer active:bg-[#171717] active:border-[#171717]'
+                ? 'bg-[#EDE6DC] border-[#171717]/30 text-[#171717]/70 cursor-not-allowed'
+                : justAdded
+                  ? 'bg-[#064E3B] border-[#064E3B] text-[#FFFFFF]'
+                  : 'bg-[#FFFFFF] border-[#171717] text-[#171717] cursor-pointer active:bg-[#064E3B] active:border-[#064E3B] active:text-[#FFFFFF]'
             }`}
           >
             {!available ? (
@@ -95,18 +132,9 @@ export function ProductCard({ candle, onSelect, onQuickAdd }: ProductCardProps) 
             ) : (
               <>
                 <Plus className="w-3 h-3 shrink-0" strokeWidth={2} aria-hidden="true" />
-                <span>Add</span>
+                <span>Add to Bag</span>
               </>
             )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onSelect(candle)}
-            aria-label={`View details for ${candle.name}`}
-            className="min-h-[34px] px-1.5 bg-[#FFFFFF] border border-[#171717] text-[#171717] font-sans text-[10px] sm:text-[11px] font-semibold tracking-[0.04em] uppercase inline-flex items-center justify-center whitespace-nowrap cursor-pointer active:bg-[#D8C3A5] transition-colors"
-          >
-            Details
           </button>
         </div>
       )}

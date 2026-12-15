@@ -159,70 +159,101 @@ export function Navbar({
 
   return (
     <>
-      {/* Top Christmas & New Year Announcement Bar */}
-      <div className="no-print bg-[#064E3B] text-[#FFFFFF] border-b border-[#171717]">
-        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-10 min-h-[34px] py-1.5 flex items-center justify-center gap-2 text-center">
+      {/* Slim Single-Line Festive Announcement Bar */}
+      <div className="no-print bg-[#064E3B] text-[#FFFFFF]">
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-10 min-h-[32px] py-1.5 flex items-center justify-center gap-2 text-center">
           <FestiveStarIcon className="w-2.5 h-2.5 text-[#D8C3A5] shrink-0" />
-          <p className="font-sans text-[10px] sm:text-[11px] font-medium tracking-[0.11em] uppercase text-[#FFFFFF]">
-            <span className="hidden md:inline">
-              Christmas &amp; New Year 2026 Sale · Flat 30% OFF Sitewide · Free Pan-India Prepaid Shipping
-            </span>
-            <span className="hidden sm:inline md:hidden">
-              Christmas &amp; New Year Sale · Flat 30% OFF · Free Pan-India Shipping
+          <p className="font-sans text-[10px] sm:text-[11px] font-medium tracking-[0.12em] uppercase text-[#FFFFFF]">
+            <span className="hidden sm:inline">
+              Christmas &amp; New Year Sale · Flat 30% OFF · Free Prepaid Shipping
             </span>
             <span className="sm:hidden">
-              Christmas &amp; New Year · Flat 30% OFF
+              Festive Sale · Flat 30% OFF
             </span>
           </p>
           <FestiveStarIcon className="w-2.5 h-2.5 text-[#D8C3A5] shrink-0" />
         </div>
       </div>
 
-      {/* Minimalist 3-Part Sticky Header */}
-      <header className="no-print sticky top-0 z-40 bg-[#FFFFFF] border-b border-[#171717]">
-        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-10 h-[68px] sm:h-[74px] grid grid-cols-3 items-center gap-2">
-          {/* Left Zone: Hamburger Menu Icon */}
-          <div className="flex items-center justify-start">
+      {/* Clean Sticky Navigation Header (Mobile 3-Zone · Desktop Logo + Direct Links + Utility Icons) */}
+      <header className="no-print sticky top-0 z-40 bg-[#FFFFFF]/98 backdrop-blur-sm border-b border-[#171717]/15">
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-10 h-[64px] sm:h-[70px] flex items-center justify-between gap-4">
+          {/* Left Zone: Mobile Hamburger + Desktop Brand Logo */}
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open navigation menu"
               aria-expanded={mobileMenuOpen}
               aria-controls="glorya-mobile-drawer"
-              className="min-h-[44px] min-w-[44px] -ml-1.5 inline-flex items-center justify-center gap-2 text-[#171717] hover:text-[#064E3B] cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-[#064E3B]"
+              className="lg:hidden min-h-[42px] min-w-[42px] -ml-1.5 inline-flex items-center justify-center text-[#171717] hover:text-[#064E3B] cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-[#064E3B]"
             >
               <Menu className="w-5 h-5" strokeWidth={1.6} aria-hidden="true" />
-              <span className="hidden md:inline font-sans text-[11px] font-semibold tracking-[0.14em] uppercase">
-                Menu
-              </span>
             </button>
-          </div>
 
-          {/* Center Zone: Centered Official GLORYA Candle Logo */}
-          <div className="flex items-center justify-center">
             <button
               type="button"
               onClick={() => runNav(onNavigateHome)}
               aria-label="GLORYA Candle — Return to homepage"
-              className="min-h-[44px] px-1 sm:px-2 inline-flex items-center justify-center cursor-pointer transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#064E3B]"
+              className="hidden lg:inline-flex min-h-[44px] items-center cursor-pointer transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#064E3B]"
             >
               <img
                 src="/assets/aistudio/GLORYA_Candle_Elegant_Logo_79792ceb.png"
                 alt="GLORYA Candle"
                 referrerPolicy="no-referrer"
-                className="h-[46px] sm:h-[52px] lg:h-[56px] w-auto max-w-[160px] sm:max-w-[205px] object-contain select-none"
+                className="h-[48px] w-auto max-w-[180px] object-contain select-none"
               />
             </button>
           </div>
 
-          {/* Right Zone: Search + Account + Shopping Bag with Live Counter */}
-          <div className="flex items-center justify-end gap-1 sm:gap-2">
+          {/* Center Zone: Mobile Centered Logo · Desktop Single-Row Collection Nav */}
+          <div className="flex items-center justify-center">
+            <button
+              type="button"
+              onClick={() => runNav(onNavigateHome)}
+              aria-label="GLORYA Candle — Return to homepage"
+              className="lg:hidden min-h-[44px] px-1 inline-flex items-center justify-center cursor-pointer transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#064E3B]"
+            >
+              <img
+                src="/assets/aistudio/GLORYA_Candle_Elegant_Logo_79792ceb.png"
+                alt="GLORYA Candle"
+                referrerPolicy="no-referrer"
+                className="h-[44px] sm:h-[48px] w-auto max-w-[160px] object-contain select-none"
+              />
+            </button>
+
+            <nav aria-label="Primary navigation" className="hidden lg:flex items-center gap-7">
+              {[
+                { label: 'Shop All', active: activeSection === 'shop', onClick: () => onNavigateShop() },
+                { label: 'Festive', active: false, onClick: () => onNavigateCollection('festive') },
+                { label: 'Sculptural', active: false, onClick: () => onNavigateCollection('sculptural') },
+                { label: 'Gift Sets', active: false, onClick: () => onNavigateCollection('gift-sets') },
+                { label: 'Our Story', active: activeSection === 'our-story', onClick: onNavigateOurStory },
+              ].map((item) => (
+                <button
+                  key={item.label}
+                  type="button"
+                  onClick={() => runNav(item.onClick)}
+                  className={`py-1 font-sans text-xs font-semibold tracking-[0.12em] uppercase whitespace-nowrap cursor-pointer transition-colors border-b ${
+                    item.active
+                      ? 'text-[#064E3B] border-[#064E3B]'
+                      : 'text-[#171717] border-transparent hover:text-[#064E3B]'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </nav>
+          </div>
+
+          {/* Right Zone: Search + Account + Shopping Bag */}
+          <div className="flex items-center justify-end gap-1 sm:gap-1.5 shrink-0">
             <button
               type="button"
               onClick={handleToggleSearch}
               aria-label={searchOpen ? 'Close search' : 'Search candles'}
               aria-expanded={searchOpen}
-              className={`min-h-[42px] min-w-[42px] sm:min-h-[44px] sm:min-w-[44px] flex items-center justify-center border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#064E3B] ${
+              className={`min-h-[42px] min-w-[42px] flex items-center justify-center border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#064E3B] ${
                 searchOpen
                   ? 'border-[#064E3B] bg-[#064E3B] text-[#FFFFFF]'
                   : 'border-transparent bg-transparent text-[#171717] hover:text-[#064E3B]'
@@ -239,7 +270,7 @@ export function Navbar({
               type="button"
               onClick={() => runNav(() => onNavigateAccount('signin'))}
               aria-label={customerFirstName ? `Account (${customerFirstName})` : 'My Account and Orders'}
-              className={`min-h-[42px] min-w-[42px] sm:min-h-[44px] sm:min-w-[44px] inline-flex items-center justify-center gap-1.5 px-1.5 sm:px-2 text-xs font-sans font-semibold border whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#064E3B] ${
+              className={`min-h-[42px] min-w-[42px] inline-flex items-center justify-center gap-1.5 px-1.5 text-xs font-sans font-semibold border whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#064E3B] ${
                 activeSection === 'account'
                   ? 'border-[#064E3B] text-[#064E3B]'
                   : 'border-transparent text-[#171717] hover:text-[#064E3B]'
@@ -247,7 +278,7 @@ export function Navbar({
             >
               <User className="w-[18px] h-[18px]" strokeWidth={1.6} aria-hidden="true" />
               {customerFirstName && (
-                <span className="hidden lg:inline text-[11px] tracking-[0.04em]">
+                <span className="hidden xl:inline text-[11px] tracking-[0.04em]">
                   {customerFirstName}
                 </span>
               )}
@@ -257,14 +288,14 @@ export function Navbar({
               type="button"
               onClick={onOpenCart}
               aria-label={`Open shopping bag with ${cartCount} items`}
-              className="relative min-h-[42px] min-w-[42px] sm:min-h-[44px] px-2 sm:px-3 inline-flex items-center justify-center gap-1.5 text-xs font-sans font-semibold text-[#171717] hover:text-[#064E3B] whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#064E3B]"
+              className="relative min-h-[42px] min-w-[42px] px-2 inline-flex items-center justify-center gap-1.5 text-xs font-sans font-semibold text-[#171717] hover:text-[#064E3B] whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#064E3B]"
             >
               <ShoppingBag className="w-[18px] h-[18px]" strokeWidth={1.6} aria-hidden="true" />
               <span
                 className={`min-w-[20px] h-5 px-1 inline-flex items-center justify-center text-[10px] font-semibold tabular-nums ${
                   cartCount > 0
                     ? 'bg-[#064E3B] text-[#FFFFFF]'
-                    : 'bg-[#D8C3A5] text-[#171717]'
+                    : 'bg-[#EDE6DC] text-[#171717]'
                 }`}
               >
                 {cartCount}

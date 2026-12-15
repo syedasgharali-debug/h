@@ -726,7 +726,7 @@ export function ProductDetailPage({
                 )}
               </div>
               <span className="font-sans text-xs font-semibold text-[#064E3B]">
-                {available ? 'Incl. of all taxes (18% GST)' : 'Out of Stock'}
+                {available ? 'In Stock · Ready to Ship' : 'Out of Stock'}
               </span>
             </div>
 

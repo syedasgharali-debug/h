@@ -28,6 +28,7 @@ import {
   fetchRazorpayStatus,
   loadRazorpayCheckoutScript,
   RazorpayGatewayStatus,
+  reconcileRazorpayOrder,
   verifyRazorpayPayment,
 } from '../utils/razorpay';
 import { downloadOrderInvoicePdf } from '../utils/invoicePdf';
@@ -83,8 +84,15 @@ export function CartDrawer({
     onlinePaymentEnabled ? 'Razorpay' : 'COD'
   );
   const [razorpayStatus, setRazorpayStatus] = useState<RazorpayGatewayStatus | null>(null);
-  const [paymentBusy, setPaymentBusy] = useState<'idle' | 'creating' | 'modal_open' | 'verifying'>('idle');
+  const [paymentBusy, setPaymentBusy] = useState<
+    'idle' | 'creating' | 'modal_open' | 'verifying' | 'reconciling'
+  >('idle');
   const [paymentRetryAvailable, setPaymentRetryAvailable] = useState(false);
+  const [pendingRzpSession, setPendingRzpSession] = useState<{
+    internalOrderId: string;
+    razorpayOrderId: string;
+    orderToken: string;
+  } | null>(null);
   const [formError, setFormError] = useState('');
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
   const [notifyResult, setNotifyResult] = useState<{
@@ -103,6 +111,8 @@ export function CartDrawer({
   const [giftNote, setGiftNote] = useState('');
 
   const formScrollRef = useRef<HTMLDivElement | null>(null);
+  const wasOpenRef = useRef(false);
+  const activePaymentCompletedRef = useRef(false);
 
   // Pre-fill signed-in customer details when opening checkout
   useEffect(() => {
@@ -120,12 +130,16 @@ export function CartDrawer({
     }
   }, [formError]);
 
-  // Sync requested initial step (e.g., 'checkout' for Buy Now) whenever drawer opens
+  // Sync requested initial step ONLY when the drawer transitions from closed -> open
+  // (Never reset back to 'bag' when paymentBusy returns to 'idle' during checkout!)
   useEffect(() => {
-    if (isOpen && step !== 'confirmed' && paymentBusy === 'idle') {
-      setStep(initialStep === 'checkout' && items.length > 0 ? 'checkout' : 'bag');
+    if (isOpen && !wasOpenRef.current) {
+      if (step !== 'confirmed') {
+        setStep(initialStep === 'checkout' && items.length > 0 ? 'checkout' : 'bag');
+      }
     }
-  }, [isOpen, initialStep, items.length, paymentBusy]);
+    wasOpenRef.current = isOpen;
+  }, [isOpen, initialStep, items.length, step]);
 
   // Sync payment method when admin toggles online/COD availability
   useEffect(() => {
@@ -224,7 +238,7 @@ export function CartDrawer({
     }
     const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
     if (!emailValid) {
-      setFormError('Please provide a valid email address for your GST invoice.');
+      setFormError('Please provide a valid email address for your order invoice.');
       return false;
     }
     const cleanPin = pinCode.replace(/\D/g, '');
@@ -304,16 +318,81 @@ export function CartDrawer({
       });
   };
 
+  const completePaidOrder = (
+    order: Order,
+    emailSent?: boolean,
+    whatsappSent?: boolean
+  ) => {
+    activePaymentCompletedRef.current = true;
+    setPendingRzpSession(null);
+    onOrderCreated(order);
+    setConfirmedOrder(order);
+    setNotifyResult({
+      pending: false,
+      emailSent: Boolean(emailSent),
+      whatsappSent: Boolean(whatsappSent),
+    });
+    setFormError('');
+    setPaymentBusy('idle');
+    setPaymentRetryAvailable(false);
+    setStep('confirmed');
+  };
+
+  const checkPendingOrderStatus = async (
+    sessionOverride?: {
+      internalOrderId: string;
+      razorpayOrderId: string;
+      orderToken: string;
+    },
+    fallbackReason?: string
+  ) => {
+    const target = sessionOverride ?? pendingRzpSession;
+    if (!target || activePaymentCompletedRef.current) return;
+
+    setPaymentBusy('reconciling');
+    setFormError('');
+
+    const recon = await reconcileRazorpayOrder(target);
+    if (activePaymentCompletedRef.current) return;
+
+    if (recon.ok && recon.paid && recon.order) {
+      completePaidOrder(recon.order, recon.emailSent, recon.whatsappSent);
+      return;
+    }
+
+    setPaymentBusy('idle');
+    setPaymentRetryAvailable(true);
+
+    if (recon.status === 'processing') {
+      setFormError(
+        'Your bank or UPI app is still processing the payment. Wait a few seconds and tap "Check Payment Status" before paying again.'
+      );
+      return;
+    }
+
+    const reasonText = recon.failureReason || fallbackReason;
+    if (reasonText) {
+      setFormError(
+        `Payment could not be completed (${reasonText}). Your bag is saved — tap Retry Razorpay Payment whenever ready.`
+      );
+    } else {
+      setFormError(
+        'Payment was not completed before closing Razorpay. If money was debited, tap "Check Payment Status" — otherwise tap Retry Razorpay Payment.'
+      );
+    }
+  };
+
   /**
-   * Secure 3-Step Razorpay Checkout Flow:
+   * Secure 3-Step Razorpay Checkout Flow with UPI/Mobile Recovery:
    * 1. Server calculates authoritative total in paise & creates Razorpay order
-   * 2. Official Razorpay Standard Checkout modal captures payment
-   * 3. Server verifies HMAC-SHA256 signature before marking Paid & clearing cart
+   * 2. Official Razorpay Standard Checkout modal captures payment (10-min timeout + in-modal retries)
+   * 3. Server verifies HMAC-SHA256 signature + live capture, with automatic server reconciliation if modal closes early
    */
   const initiateRazorpayPayment = async () => {
     setFormError('');
     setPaymentRetryAvailable(false);
     setPaymentBusy('creating');
+    activePaymentCompletedRef.current = false;
 
     const cleanMobile = mobile.replace(/\D/g, '');
     const cleanPin = pinCode.replace(/\D/g, '');
@@ -338,7 +417,12 @@ export function CartDrawer({
         giftNote: giftNote.trim() || undefined,
       });
 
-      if (!orderRes.ok || !orderRes.razorpayOrderId || !orderRes.keyId || !orderRes.internalOrderId) {
+      if (
+        !orderRes.ok ||
+        !orderRes.razorpayOrderId ||
+        !orderRes.keyId ||
+        !orderRes.internalOrderId
+      ) {
         if (orderRes.code === 'RAZORPAY_NOT_CONFIGURED') {
           void fetchRazorpayStatus().then((fresh) => setRazorpayStatus(fresh));
         }
@@ -363,6 +447,15 @@ export function CartDrawer({
         vercelEnv: prev?.vercelEnv,
       }));
 
+      const currentSession = orderRes.orderToken
+        ? {
+            internalOrderId: orderRes.internalOrderId,
+            razorpayOrderId: orderRes.razorpayOrderId,
+            orderToken: orderRes.orderToken,
+          }
+        : null;
+      setPendingRzpSession(currentSession);
+
       // Step 2: Dynamically load official Razorpay Standard Checkout SDK
       const sdkLoaded = await loadRazorpayCheckoutScript();
       if (!sdkLoaded || !window.Razorpay) {
@@ -375,7 +468,8 @@ export function CartDrawer({
       }
 
       const internalOrderId = orderRes.internalOrderId;
-      let handledFinalEvent = false;
+      let handlerStarted = false;
+      let lastFailureReason = '';
 
       const isHttps = window.location.protocol === 'https:';
       const rzp = new window.Razorpay({
@@ -390,10 +484,16 @@ export function CartDrawer({
             }
           : {}),
         order_id: orderRes.razorpayOrderId,
+        timeout: 600, // 10 minutes so UPI apps / bank OTPs never time out prematurely
+        remember_customer: true,
+        retry: {
+          enabled: true,
+          max_count: 4,
+        },
         prefill: {
           name: fullName.trim(),
           email: email.trim().toLowerCase(),
-          contact: `+91${cleanMobile}`,
+          contact: cleanMobile,
         },
         notes: {
           internalOrderId,
@@ -402,26 +502,35 @@ export function CartDrawer({
           color: '#064E3B',
         },
         modal: {
-          escape: true,
+          escape: false,
           backdropclose: false,
           confirm_close: true,
           ondismiss: () => {
-            if (!handledFinalEvent) {
-              setPaymentBusy('idle');
-              setPaymentRetryAvailable(true);
-              setFormError(
-                'Payment window was closed before completion. Your bag is saved — click Retry Payment whenever ready.'
-              );
-            }
+            if (handlerStarted || activePaymentCompletedRef.current) return;
+            // Delay briefly in case Razorpay invokes handler immediately after closing on mobile UPI
+            window.setTimeout(() => {
+              if (handlerStarted || activePaymentCompletedRef.current) return;
+              if (currentSession) {
+                void checkPendingOrderStatus(currentSession, lastFailureReason || undefined);
+              } else {
+                setPaymentBusy('idle');
+                setPaymentRetryAvailable(true);
+                setFormError(
+                  lastFailureReason
+                    ? `Payment failed: ${lastFailureReason} Please try again.`
+                    : 'Payment window was closed before completion. Your bag is saved — click Retry Payment whenever ready.'
+                );
+              }
+            }, 650);
           },
         },
         handler: async (response) => {
-          handledFinalEvent = true;
+          handlerStarted = true;
           setPaymentBusy('verifying');
           setFormError('');
 
           try {
-            // Step 3: Mandatory server-side HMAC-SHA256 verification
+            // Step 3: Mandatory server-side HMAC-SHA256 verification (with auto-retries)
             const verifyRes = await verifyRazorpayPayment({
               razorpay_order_id: response.razorpay_order_id,
               razorpay_payment_id: response.razorpay_payment_id,
@@ -430,46 +539,43 @@ export function CartDrawer({
               orderToken: orderRes.orderToken,
             });
 
-            if (!verifyRes.ok || !verifyRes.verified || !verifyRes.order) {
-              setPaymentBusy('idle');
-              setPaymentRetryAvailable(true);
-              setFormError(
-                verifyRes.error ||
-                  'Payment signature could not be verified. If money was debited, contact studio support with your Payment ID.'
-              );
+            if (verifyRes.ok && verifyRes.verified && verifyRes.order) {
+              completePaidOrder(verifyRes.order, verifyRes.emailSent, verifyRes.whatsappSent);
               return;
             }
 
-            // Signature verified! Mark order confirmed, clear cart, and show receipt
-            onOrderCreated(verifyRes.order);
-            setConfirmedOrder(verifyRes.order);
-            setNotifyResult({
-              pending: false,
-              emailSent: Boolean(verifyRes.emailSent),
-              whatsappSent: Boolean(verifyRes.whatsappSent),
-            });
+            // Fallback: double-check directly with Razorpay via server reconciliation
+            if (currentSession && (verifyRes.retryable || verifyRes.processing)) {
+              const recon = await reconcileRazorpayOrder(currentSession);
+              if (recon.ok && recon.paid && recon.order) {
+                completePaidOrder(recon.order, recon.emailSent, recon.whatsappSent);
+                return;
+              }
+            }
+
             setPaymentBusy('idle');
-            setPaymentRetryAvailable(false);
-            setStep('confirmed');
+            setPaymentRetryAvailable(true);
+            setFormError(
+              verifyRes.error ||
+                'Payment is still being confirmed with Razorpay. Tap "Check Payment Status" below before paying again.'
+            );
           } catch {
             setPaymentBusy('idle');
             setPaymentRetryAvailable(true);
             setFormError(
-              'Network error while verifying payment signature. Please retry or check Track My Order shortly.'
+              'Network interruption while verifying payment. Tap "Check Payment Status" below to confirm your order.'
             );
           }
         },
       });
 
+      // Record bank/UPI decline reason without closing checkout state while Razorpay retry UI is open
       rzp.on('payment.failed', (failRes) => {
-        handledFinalEvent = true;
-        setPaymentBusy('idle');
-        setPaymentRetryAvailable(true);
         const reason =
           failRes?.error?.description ||
           failRes?.error?.reason ||
-          'Your bank or UPI provider declined the transaction.';
-        setFormError(`Payment failed: ${reason} Please try again or switch payment mode.`);
+          'Your bank or UPI provider declined the attempt.';
+        lastFailureReason = reason;
       });
 
       setPaymentBusy('modal_open');
@@ -743,7 +849,7 @@ export function CartDrawer({
 
                   <div className="space-y-2 text-sm text-[#171717]">
                     <div className="flex justify-between">
-                      <span>Subtotal (Incl. 18% GST)</span>
+                      <span>Subtotal</span>
                       <span className="tabular-nums">{formatINR(subtotal)}</span>
                     </div>
                     <div className="flex justify-between">
@@ -806,14 +912,28 @@ export function CartDrawer({
                       <span>{formError}</span>
                     </p>
                     {paymentRetryAvailable && paymentMethod === 'Razorpay' && (
-                      <button
-                        type="button"
-                        onClick={() => void initiateRazorpayPayment()}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#064E3B] text-[#FFFFFF] text-[11px] font-semibold tracking-[0.08em] uppercase cursor-pointer hover:bg-[#171717]"
-                      >
-                        <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.6} />
-                        <span>Retry Razorpay Payment</span>
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {pendingRzpSession && (
+                          <button
+                            type="button"
+                            onClick={() => void checkPendingOrderStatus()}
+                            disabled={paymentBusy !== 'idle'}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#FFFFFF] border border-[#171717] text-[#171717] text-[11px] font-semibold tracking-[0.08em] uppercase cursor-pointer hover:bg-[#171717] hover:text-[#FFFFFF]"
+                          >
+                            <ShieldCheck className="w-3.5 h-3.5" strokeWidth={1.6} />
+                            <span>Check Payment Status</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => void initiateRazorpayPayment()}
+                          disabled={paymentBusy !== 'idle'}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#064E3B] text-[#FFFFFF] text-[11px] font-semibold tracking-[0.08em] uppercase cursor-pointer hover:bg-[#171717]"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.6} />
+                          <span>Retry Razorpay Payment</span>
+                        </button>
+                      </div>
                     )}
                   </div>
                 )}
@@ -1055,6 +1175,8 @@ export function CartDrawer({
                           ? 'Creating Secure Razorpay Order...'
                           : paymentBusy === 'modal_open'
                           ? 'Complete Payment in Razorpay...'
+                          : paymentBusy === 'reconciling'
+                          ? 'Checking Payment Status with Razorpay...'
                           : 'Verifying Payment with Razorpay...'}
                       </span>
                     </>
@@ -1079,15 +1201,19 @@ export function CartDrawer({
                   <button
                     type="button"
                     onClick={() => {
-                      setPaymentBusy('idle');
-                      setPaymentRetryAvailable(true);
-                      setFormError(
-                        'Payment reset. If the Razorpay window did not appear, check popup blockers or click Pay Now again.'
-                      );
+                      if (pendingRzpSession) {
+                        void checkPendingOrderStatus(pendingRzpSession);
+                      } else {
+                        setPaymentBusy('idle');
+                        setPaymentRetryAvailable(true);
+                        setFormError(
+                          'Payment reset. If the Razorpay window did not appear, check popup blockers or click Pay Now again.'
+                        );
+                      }
                     }}
                     className="w-full text-center text-[11px] font-medium text-[#171717] underline underline-offset-2 cursor-pointer hover:text-[#064E3B]"
                   >
-                    Payment window not visible? Click here to retry
+                    Already paid or window closed? Check status / retry
                   </button>
                 )}
               </div>
@@ -1161,7 +1287,7 @@ export function CartDrawer({
                     </div>
                   )}
                   <div className="pt-3 border-t border-[#171717] flex justify-between text-sm font-semibold">
-                    <dt>Grand Total (Incl. GST)</dt>
+                    <dt>Grand Total</dt>
                     <dd className="tabular-nums">{formatINR(confirmedOrder.grandTotal)}</dd>
                   </div>
                 </dl>
@@ -1211,7 +1337,7 @@ export function CartDrawer({
                       className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 bg-[#FFFFFF] border border-[#171717] text-xs font-medium tracking-[0.06em] text-[#171717] hover:bg-[#064E3B] hover:border-[#064E3B] hover:text-[#FFFFFF] cursor-pointer transition-colors"
                     >
                       <FileText className="w-4 h-4" strokeWidth={1.25} aria-hidden="true" />
-                      <span>VIEW GST INVOICE</span>
+                      <span>VIEW ORDER INVOICE</span>
                     </button>
 
                     <button

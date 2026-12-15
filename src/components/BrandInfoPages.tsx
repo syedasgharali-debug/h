@@ -345,8 +345,8 @@ export function AboutUsPage({
             <Truck className="w-5 h-5 text-[#064E3B]" strokeWidth={1.6} aria-hidden="true" />
             <h3 className="font-serif font-semibold text-2xl text-[#171717]">Customer Experience</h3>
             <p className="text-xs leading-[1.75] text-[#171717]">
-              Transparent INR pricing inclusive of 18% GST, PhonePe UPI &amp; COD options,
-              complimentary shipping above ₹3,000, and responsive WhatsApp studio support.
+              Transparent INR pricing with Razorpay UPI, Cards &amp; COD options,
+              complimentary prepaid shipping across India, and responsive WhatsApp studio support.
             </p>
           </div>
         </div>
@@ -657,8 +657,8 @@ export function PolicyPage({
           body: 'In-stock candles are packed in protective archival cushioning and typically dispatched from Raipur within 2–3 business days. Metro deliveries generally arrive within 3–5 business days after dispatch.',
         },
         {
-          heading: 'Order Tracking & GST Invoicing',
-          body: 'Every confirmed order receives a unique GLORYA Order ID and printable 18% GST tax invoice accessible via Track My Order or My Account.',
+          heading: 'Order Tracking & Invoicing',
+          body: 'Every confirmed order receives a unique GLORYA Order ID and printable order invoice accessible via Track My Order or My Account.',
         },
       ],
     },
@@ -706,15 +706,15 @@ export function PolicyPage({
       eyebrow: 'STOREFRONT TERMS',
       title: 'Terms & Conditions',
       statusNote:
-        'Draft operational terms aligned with current storefront functionality. Legal review and GSTIN/registered entity details should be finalized by GLORYA prior to full commercial launch.',
+        'Operational terms aligned with current GLORYA storefront functionality.',
       sections: [
         {
           heading: 'Handcrafted Variation',
           body: 'All GLORYA candles are poured by hand in small batches. Subtle variations in wax texture, natural hue, or botanical finishing are hallmarks of artisanal work rather than defects.',
         },
         {
-          heading: 'Pricing & Taxation',
-          body: 'All listed prices are in Indian Rupees (INR) and inclusive of 18% GST (CGST 9% + SGST 9%) as itemized on your order invoice.',
+          heading: 'Pricing & Billing',
+          body: 'All listed prices are in Indian Rupees (INR) with zero hidden charges, as itemized on your order invoice.',
         },
         {
           heading: 'Candle Safety Responsibility',

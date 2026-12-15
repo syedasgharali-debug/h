@@ -210,6 +210,34 @@ function formatINR(amount) {
   return `₹${Math.round(amount).toLocaleString('en-IN')}`;
 }
 
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 12000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function withTimeout(promise, timeoutMs, fallbackValue) {
+  let timer;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise((resolve) => {
+        timer = setTimeout(() => resolve(fallbackValue), timeoutMs);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Cleans an environment variable value (trims whitespace and accidental wrapping quotes).
  */
@@ -580,7 +608,7 @@ function buildOrderPlainText(order) {
     '',
     `Subtotal: ${formatINR(order.subtotal)}`,
     `Shipping: ${order.shippingFee === 0 ? 'FREE' : formatINR(order.shippingFee)}`,
-    `Grand Total (Incl. GST): ${formatINR(order.grandTotal)}`,
+    `Grand Total: ${formatINR(order.grandTotal)}`,
     `Payment: ${paymentLine}`,
   ]
     .filter((line) => line !== '')
@@ -657,7 +685,7 @@ function buildOrderEmailHtml(order) {
           <td align="right">${order.shippingFee === 0 ? 'FREE' : escapeHtml(formatINR(order.shippingFee))}</td>
         </tr>
         <tr>
-          <td style="padding-top:8px;border-top:1px solid #171717;font-size:15px;font-weight:700;">Grand Total (Incl. GST)</td>
+          <td style="padding-top:8px;border-top:1px solid #171717;font-size:15px;font-weight:700;">Grand Total</td>
           <td align="right" style="padding-top:8px;border-top:1px solid #171717;font-size:15px;font-weight:700;color:#064E3B;">${escapeHtml(formatINR(order.grandTotal))}</td>
         </tr>
       </table>
@@ -787,24 +815,31 @@ async function notifyOwnerOnce(order) {
   const plainText = buildOrderPlainText(order);
   const html = buildOrderEmailHtml(order);
 
-  let emailSent = false;
-  let whatsappSent = false;
+  // Run email & WhatsApp in parallel with a strict 3.5s cap so slow SMTP/APIs never time out payment confirmation
+  const [emailOutcome, waOutcome] = await Promise.all([
+    withTimeout(
+      dispatchOwnerEmail(order, plainText, html).catch((err) => {
+        console.error('[GLORYA] Order email dispatch failed:', err instanceof Error ? err.message : 'Unknown');
+        return { sent: false };
+      }),
+      3500,
+      { sent: false }
+    ),
+    withTimeout(
+      dispatchOwnerWhatsApp(plainText).catch((err) => {
+        console.error('[GLORYA] Order WhatsApp dispatch failed:', err instanceof Error ? err.message : 'Unknown');
+        return { sent: false };
+      }),
+      3500,
+      { sent: false }
+    ),
+  ]);
 
-  try {
-    const emailRes = await dispatchOwnerEmail(order, plainText, html);
-    emailSent = emailRes.sent;
-  } catch (err) {
-    console.error('[GLORYA] Order email dispatch failed:', err instanceof Error ? err.message : 'Unknown');
-  }
-
-  try {
-    const waRes = await dispatchOwnerWhatsApp(plainText);
-    whatsappSent = waRes.sent;
-  } catch (err) {
-    console.error('[GLORYA] Order WhatsApp dispatch failed:', err instanceof Error ? err.message : 'Unknown');
-  }
-
-  return { emailSent, whatsappSent, deduplicated: false };
+  return {
+    emailSent: Boolean(emailOutcome?.sent),
+    whatsappSent: Boolean(waOutcome?.sent),
+    deduplicated: false,
+  };
 }
 
 /* ============================================================================
@@ -935,25 +970,29 @@ export async function handleRazorpayCreateOrder(req, res) {
 
   try {
     const authHeader = Buffer.from(`${cfg.keyId}:${cfg.keySecret}`).toString('base64');
-    const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
-      method: 'POST',
-      headers: {
-        Authorization: `Basic ${authHeader}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        amount: amountPaise,
-        currency: 'INR',
-        receipt: internalOrderId,
-        payment_capture: 1,
-        notes: {
-          internalOrderId,
-          storeDomain: PRIMARY_STORE_DOMAIN,
-          customerEmail: shipping.email,
-          customerName: shipping.fullName,
+    const rzpRes = await fetchWithTimeout(
+      'https://api.razorpay.com/v1/orders',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Basic ${authHeader}`,
+          'Content-Type': 'application/json',
         },
-      }),
-    });
+        body: JSON.stringify({
+          amount: amountPaise,
+          currency: 'INR',
+          receipt: internalOrderId,
+          payment_capture: 1,
+          notes: {
+            internalOrderId,
+            storeDomain: PRIMARY_STORE_DOMAIN,
+            customerEmail: shipping.email,
+            customerName: shipping.fullName,
+          },
+        }),
+      },
+      12000
+    );
 
     const rzpData = await rzpRes.json().catch(() => ({}));
     if (!rzpRes.ok || !rzpData?.id) {
@@ -1112,26 +1151,41 @@ export async function handleRazorpayVerifyPayment(req, res) {
     });
   }
 
-  // 2. Live Razorpay Payments API audit (amount, currency, order binding & capture)
+  // 2. Live Razorpay Payments API audit (amount, currency, order binding & capture with retry for UPI settlement)
   const authHeader = Buffer.from(`${cfg.keyId}:${cfg.keySecret}`).toString('base64');
-  try {
-    const paymentLookupRes = await fetch(
+  const fetchPaymentDetails = async () => {
+    const resLookup = await fetchWithTimeout(
       `https://api.razorpay.com/v1/payments/${encodeURIComponent(razorpayPaymentId)}`,
       {
         method: 'GET',
         headers: { Authorization: `Basic ${authHeader}`, Accept: 'application/json' },
-      }
+      },
+      10000
     );
+    if (!resLookup.ok) return { ok: false, status: resLookup.status, data: null };
+    const data = await resLookup.json().catch(() => null);
+    return { ok: Boolean(data), status: resLookup.status, data };
+  };
 
-    if (!paymentLookupRes.ok) {
+  try {
+    let lookup = await fetchPaymentDetails();
+    // Retry briefly if Razorpay returns a transient 5xx or if UPI payment is still settling ('created')
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      if (lookup.ok && lookup.data?.status && lookup.data.status !== 'created') break;
+      await sleep(1100);
+      lookup = await fetchPaymentDetails();
+    }
+
+    if (!lookup.ok || !lookup.data) {
       return sendJson(res, 502, {
         ok: false,
         verified: false,
-        error: 'Could not confirm payment status with Razorpay. Please retry verification.',
+        retryable: true,
+        error: 'Could not confirm payment status with Razorpay yet. Please tap Verify Again.',
       });
     }
 
-    const paymentData = await paymentLookupRes.json();
+    const paymentData = lookup.data;
     if (
       paymentData.order_id !== razorpayOrderId ||
       paymentData.amount !== record.amountPaise ||
@@ -1146,7 +1200,7 @@ export async function handleRazorpayVerifyPayment(req, res) {
     }
 
     if (paymentData.status === 'authorized') {
-      const captureRes = await fetch(
+      const captureRes = await fetchWithTimeout(
         `https://api.razorpay.com/v1/payments/${encodeURIComponent(razorpayPaymentId)}/capture`,
         {
           method: 'POST',
@@ -1158,23 +1212,38 @@ export async function handleRazorpayVerifyPayment(req, res) {
             amount: record.amountPaise,
             currency: 'INR',
           }),
-        }
+        },
+        10000
       );
 
       if (!captureRes.ok) {
-        return sendJson(res, 502, {
-          ok: false,
-          verified: false,
-          error:
-            'Payment was authorized but capture confirmation is pending. Contact support with your Payment ID.',
-        });
+        // Handle auto-capture race: Razorpay may have already captured between GET and POST /capture
+        const recheck = await fetchPaymentDetails();
+        if (!recheck.ok || recheck.data?.status !== 'captured') {
+          return sendJson(res, 502, {
+            ok: false,
+            verified: false,
+            retryable: true,
+            error:
+              'Payment was authorized and capture is finalizing. Please tap Check Payment Status in a few seconds.',
+          });
+        }
       }
+    } else if (paymentData.status === 'created') {
+      return sendJson(res, 202, {
+        ok: false,
+        verified: false,
+        retryable: true,
+        processing: true,
+        error:
+          'Your bank or UPI app is still confirming the payment. Please tap Check Payment Status in a few seconds.',
+      });
     } else if (paymentData.status !== 'captured') {
       record.order.paymentStatus = paymentData.status === 'refunded' ? 'Refunded' : 'Failed';
       return sendJson(res, 400, {
         ok: false,
         verified: false,
-        error: `Payment is not completed (status: ${paymentData.status || 'unknown'}).`,
+        error: `Payment was not completed (status: ${paymentData.status || 'unknown'}).`,
       });
     }
   } catch (err) {
@@ -1182,7 +1251,8 @@ export async function handleRazorpayVerifyPayment(req, res) {
     return sendJson(res, 502, {
       ok: false,
       verified: false,
-      error: 'Temporary network issue confirming payment with Razorpay. Please retry.',
+      retryable: true,
+      error: 'Temporary network issue confirming payment with Razorpay. Please tap Verify Again.',
     });
   }
 
@@ -1203,6 +1273,199 @@ export async function handleRazorpayVerifyPayment(req, res) {
     emailSent: notify.emailSent,
     whatsappSent: notify.whatsappSent,
   });
+}
+
+/* ============================================================================
+ * 3B. POST /api/razorpay/reconcile-order — Server-side order payment recovery
+ * Checks Razorpay directly for captured/authorized payments if the checkout modal
+ * closed early or a mobile UPI app switch interrupted the JS callback.
+ * ========================================================================== */
+export async function handleRazorpayReconcileOrder(req, res) {
+  if (req.method !== 'POST') {
+    return sendJson(res, 405, { ok: false, paid: false, error: 'Method not allowed.' });
+  }
+  if (!isAllowedStoreOrigin(req)) {
+    return sendJson(res, 403, { ok: false, paid: false, error: 'Unauthorized origin.' });
+  }
+  if (isRateLimited(getClientIp(req))) {
+    return sendJson(res, 429, { ok: false, paid: false, error: 'Too many requests. Please wait a moment.' });
+  }
+
+  const cfg = getRazorpayServerConfig();
+  if (!cfg.configured) {
+    return sendJson(res, 503, {
+      ok: false,
+      paid: false,
+      error: 'Razorpay is not configured on the server.',
+    });
+  }
+
+  let body;
+  try {
+    body = await readJsonBody(req);
+  } catch {
+    return sendJson(res, 413, { ok: false, paid: false, error: 'Request payload is too large.' });
+  }
+
+  const internalOrderId = cleanStr(body?.internalOrderId, 60);
+  const razorpayOrderId = cleanStr(body?.razorpayOrderId, 100);
+  const orderToken = typeof body?.orderToken === 'string' ? body.orderToken.trim() : '';
+
+  if (!internalOrderId || !razorpayOrderId || !orderToken) {
+    return sendJson(res, 400, {
+      ok: false,
+      paid: false,
+      error: 'Missing order verification token.',
+    });
+  }
+
+  // Always verify the HMAC-signed orderToken before querying Razorpay or returning order details
+  const verifiedTokenRecord = verifyOrderToken(orderToken, cfg.keySecret);
+  if (
+    !verifiedTokenRecord ||
+    verifiedTokenRecord.order.id !== internalOrderId ||
+    verifiedTokenRecord.razorpayOrderId !== razorpayOrderId
+  ) {
+    return sendJson(res, 400, {
+      ok: false,
+      paid: false,
+      error: 'Order verification token is invalid or expired.',
+    });
+  }
+
+  let record = serverOrdersById.get(internalOrderId);
+  if (!record) {
+    record = verifiedTokenRecord;
+    serverOrdersById.set(internalOrderId, record);
+    serverOrderIdByRzpOrderId.set(razorpayOrderId, internalOrderId);
+  }
+
+  if (record.order.paymentStatus === 'Paid' && record.order.razorpayPaymentId) {
+    return sendJson(res, 200, {
+      ok: true,
+      paid: true,
+      status: 'captured',
+      order: record.order,
+      emailSent: false,
+      whatsappSent: false,
+    });
+  }
+
+  const authHeader = Buffer.from(`${cfg.keyId}:${cfg.keySecret}`).toString('base64');
+  try {
+    const paymentsRes = await fetchWithTimeout(
+      `https://api.razorpay.com/v1/orders/${encodeURIComponent(razorpayOrderId)}/payments`,
+      {
+        method: 'GET',
+        headers: { Authorization: `Basic ${authHeader}`, Accept: 'application/json' },
+      },
+      10000
+    );
+
+    if (!paymentsRes.ok) {
+      return sendJson(res, 200, { ok: true, paid: false, status: 'pending' });
+    }
+
+    const paymentsData = await paymentsRes.json().catch(() => null);
+    const items = Array.isArray(paymentsData?.items) ? paymentsData.items : [];
+
+    // Find captured payment first, then authorized, then processing ('created')
+    const validMatch = (p) =>
+      p &&
+      p.order_id === razorpayOrderId &&
+      Number(p.amount) === record.amountPaise &&
+      String(p.currency || '').toUpperCase() === 'INR';
+
+    let settledPayment = items.find((p) => validMatch(p) && p.status === 'captured');
+    const authorizedPayment = !settledPayment
+      ? items.find((p) => validMatch(p) && p.status === 'authorized')
+      : null;
+
+    if (!settledPayment && authorizedPayment?.id) {
+      const capRes = await fetchWithTimeout(
+        `https://api.razorpay.com/v1/payments/${encodeURIComponent(authorizedPayment.id)}/capture`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Basic ${authHeader}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            amount: record.amountPaise,
+            currency: 'INR',
+          }),
+        },
+        10000
+      );
+      if (capRes.ok) {
+        settledPayment = { ...authorizedPayment, status: 'captured' };
+      } else {
+        // Re-check in case auto-capture already completed
+        const recheckRes = await fetchWithTimeout(
+          `https://api.razorpay.com/v1/payments/${encodeURIComponent(authorizedPayment.id)}`,
+          {
+            method: 'GET',
+            headers: { Authorization: `Basic ${authHeader}`, Accept: 'application/json' },
+          },
+          8000
+        );
+        const recheckData = await recheckRes.json().catch(() => null);
+        if (recheckRes.ok && recheckData?.status === 'captured') {
+          settledPayment = recheckData;
+        }
+      }
+    }
+
+    if (settledPayment?.id) {
+      const existingOrderForPayment = verifiedPaymentIds.get(settledPayment.id);
+      if (existingOrderForPayment && existingOrderForPayment !== internalOrderId) {
+        return sendJson(res, 400, {
+          ok: false,
+          paid: false,
+          error: 'Payment reference is already bound to another order.',
+        });
+      }
+
+      verifiedPaymentIds.set(settledPayment.id, internalOrderId);
+      record.razorpayPaymentId = settledPayment.id;
+      record.order.paymentStatus = 'Paid';
+      record.order.fulfillmentStatus = 'Confirmed';
+      record.order.razorpayOrderId = razorpayOrderId;
+      record.order.razorpayPaymentId = settledPayment.id;
+      record.order.transactionId = settledPayment.id;
+
+      const notify = await notifyOwnerOnce(record.order);
+
+      return sendJson(res, 200, {
+        ok: true,
+        paid: true,
+        status: 'captured',
+        order: record.order,
+        emailSent: notify.emailSent,
+        whatsappSent: notify.whatsappSent,
+      });
+    }
+
+    const processingPayment = items.find((p) => validMatch(p) && p.status === 'created');
+    if (processingPayment) {
+      return sendJson(res, 200, {
+        ok: true,
+        paid: false,
+        status: 'processing',
+      });
+    }
+
+    const failedPayment = items.find((p) => p && p.status === 'failed');
+    return sendJson(res, 200, {
+      ok: true,
+      paid: false,
+      status: failedPayment ? 'failed' : 'unpaid',
+      failureReason: failedPayment?.error_description || failedPayment?.error_reason || undefined,
+    });
+  } catch (err) {
+    console.error('[GLORYA] Reconcile order error:', err instanceof Error ? err.message : 'Unknown');
+    return sendJson(res, 200, { ok: true, paid: false, status: 'pending' });
+  }
 }
 
 /* ============================================================================

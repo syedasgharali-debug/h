@@ -255,14 +255,14 @@ export function getRouteSeoMeta(
       return {
         title: 'Track My Order — GLORYA Atelier India',
         description:
-          'Track your GLORYA candle order status across India and download your 18% GST tax invoice.',
+          'Track your GLORYA candle order status across India and download your order invoice.',
         canonicalPath: '/track-order',
       };
     case 'account':
       return {
         title: 'My Account & Orders — GLORYA',
         description:
-          'Sign in to your GLORYA account to view order history, track shipments, and access GST invoices.',
+          'Sign in to your GLORYA account to view order history, track shipments, and access order invoices.',
         canonicalPath: '/account',
       };
     case 'policy': {

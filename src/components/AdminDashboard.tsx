@@ -335,7 +335,7 @@ export function AdminDashboard({
             </h1>
             <p className="mt-2 text-xs text-[#171717] leading-relaxed">
               Sign in with authorized GLORYA administrator credentials to manage products, pricing,
-              customer orders, live tracking, and tax invoices.
+              customer orders, live tracking, and order invoices.
             </p>
           </div>
 
@@ -628,7 +628,7 @@ export function AdminDashboard({
                     {formatINR(kpis.totalRevenue)}
                   </p>
                   <p className="mt-2 text-xs text-[#171717]">
-                    Live active orders · Incl. 18% GST
+                    Live active orders
                   </p>
                 </div>
 
@@ -1801,7 +1801,7 @@ export function AdminDashboard({
                   <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-[#D8C3A5]">
                     <p className="text-[11px] text-[#171717]">
                       Free Shipping Threshold: {formatINR(FREE_SHIPPING_THRESHOLD_INR)} · Standard
-                      COD Courier: {formatINR(STANDARD_SHIPPING_FEE_INR)} · 18% GST Inclusive
+                      COD Courier: {formatINR(STANDARD_SHIPPING_FEE_INR)}
                     </p>
                     <button
                       type="submit"

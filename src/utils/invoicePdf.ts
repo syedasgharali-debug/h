@@ -1,6 +1,5 @@
 import { jsPDF } from 'jspdf';
 import {
-  calculateGstBreakdown,
   calculateOrderSavings,
   formatOrderDate,
   type Order,
@@ -16,7 +15,7 @@ function formatPdfINR(amount: number, decimals = 0): string {
 }
 
 /**
- * Generates and downloads a standalone, vector-sharp A4 PDF Tax Invoice
+ * Generates and downloads a standalone, vector-sharp A4 PDF Order Invoice
  * containing strictly the order & ordered-product details (zero storefront/catalog content).
  */
 export function downloadOrderInvoicePdf(order: Order): void {
@@ -38,7 +37,6 @@ export function downloadOrderInvoicePdf(order: Order): void {
   const CHARCOAL: [number, number, number] = [23, 23, 23]; // #171717
   const WHITE: [number, number, number] = [255, 255, 255]; // #FFFFFF
 
-  const gst = calculateGstBreakdown(order.subtotal);
   const { compareAtSubtotal, discountSavings, discountPercent } = calculateOrderSavings(order);
 
   const paymentModeLabel =
@@ -73,7 +71,7 @@ export function downloadOrderInvoicePdf(order: Order): void {
   doc.setTextColor(...WHITE);
   doc.setFont('times', 'bold');
   doc.setFontSize(14);
-  doc.text('TAX INVOICE & RECEIPT', margin + contentWidth - 6, y + 10.5, { align: 'right' });
+  doc.text('ORDER INVOICE & RECEIPT', margin + contentWidth - 6, y + 10.5, { align: 'right' });
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
@@ -96,9 +94,9 @@ export function downloadOrderInvoicePdf(order: Order): void {
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
-  doc.text('New Rajendra Nagar, Raipur, Chhattisgarh 492001, India', margin + 5, y + 10.5);
-  doc.text('GSTIN: 22AABCG4821K1Z5  |  State Code: 22  |  HSN: 3406', margin + 5, y + 15.2);
-  doc.text(`Support: ${GLORYA_WHATSAPP_DISPLAY}  |  ${GLORYA_ORDER_EMAIL}`, margin + 5, y + 19.9);
+  doc.text('New Rajendra Nagar, Raipur, Chhattisgarh 492001, India', margin + 5, y + 10.8);
+  doc.text('Website: https://www.gloryacandles.com', margin + 5, y + 15.5);
+  doc.text(`Support: ${GLORYA_WHATSAPP_DISPLAY}  |  ${GLORYA_ORDER_EMAIL}`, margin + 5, y + 20.1);
 
   // Right-side order identifiers
   const rightInfoX = margin + contentWidth - 5;
@@ -146,7 +144,7 @@ export function downloadOrderInvoicePdf(order: Order): void {
       [order.courierName, order.trackingNumber].filter(Boolean).join(' · '),
     ]);
   }
-  paymentRows.push(['Place of Supply', order.shipping.state]);
+  paymentRows.push(['Delivery State', order.shipping.state]);
 
   const leftCardNeeded = 23 + addressLines.length * 4.2;
   const rightCardNeeded = 13 + paymentRows.length * 5.2;
@@ -296,7 +294,7 @@ export function downloadOrderInvoicePdf(order: Order): void {
   y += 7;
 
   // =========================================================================
-  // 4. GIFT NOTE (LEFT) + GST & GRAND TOTAL SUMMARY (RIGHT)
+  // 4. GIFT NOTE (LEFT) + ORDER TOTAL SUMMARY (RIGHT)
   // =========================================================================
   const summaryRows: { label: string; value: string; highlight?: boolean; divider?: boolean }[] = [];
   if (discountSavings > 0) {
@@ -308,22 +306,9 @@ export function downloadOrderInvoicePdf(order: Order): void {
     });
   }
   summaryRows.push({
-    label: 'Taxable Value',
-    value: formatPdfINR(gst.taxableValue, 2),
-    divider: discountSavings > 0,
-  });
-  summaryRows.push({
-    label: 'CGST @ 9%',
-    value: formatPdfINR(gst.cgst, 2),
-  });
-  summaryRows.push({
-    label: 'SGST @ 9%',
-    value: formatPdfINR(gst.sgst, 2),
-  });
-  summaryRows.push({
-    label: 'Subtotal (Incl. 18% GST)',
+    label: 'Subtotal',
     value: formatPdfINR(order.subtotal),
-    divider: true,
+    divider: discountSavings > 0,
   });
   summaryRows.push({
     label: 'Pan-India Shipping',
@@ -410,7 +395,7 @@ export function downloadOrderInvoicePdf(order: Order): void {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.6);
   const declLines = doc.splitTextToSize(
-    'Declaration: Certified that the particulars given above are true and correct. All product prices are inclusive of 18% Goods and Services Tax (9% CGST + 9% SGST). For support, write to gloryacandle@gmail.com or visit https://www.gloryacandles.com.',
+    'Declaration: Certified that the particulars given above are true and correct. Thank you for choosing handcrafted GLORYA Candles. For support, write to gloryacandle@gmail.com or visit https://www.gloryacandles.com.',
     112
   ) as string[];
   let declY = y;
@@ -425,7 +410,7 @@ export function downloadOrderInvoicePdf(order: Order): void {
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.4);
-  doc.text('Authorized Signatory · Computer Generated Tax Invoice', margin + contentWidth, y + 6.5, {
+  doc.text('Authorized Signatory · Computer Generated Order Invoice', margin + contentWidth, y + 6.5, {
     align: 'right',
   });
 

@@ -28,9 +28,7 @@ export function CandleArtwork({
     if (hasPhoto && src) {
       return (
         <div
-          className={`relative w-full h-full flex items-center justify-center bg-[#D8C3A5] ${
-            fit === 'contain' ? '' : 'overflow-hidden'
-          } ${className}`}
+          className={`relative w-full h-full flex items-center justify-center bg-[#F2ECE3] overflow-hidden ${className}`}
         >
           <img
             src={src}
@@ -39,13 +37,15 @@ export function CandleArtwork({
             decoding="async"
             referrerPolicy="no-referrer"
             onError={() => setImgFailed(true)}
-            className={`w-full h-full ${fit === 'contain' ? 'object-contain' : 'object-cover'}`}
+            className={`w-full h-full transition-transform duration-500 ease-out group-hover:scale-[1.04] ${
+              fit === 'contain' ? 'object-contain' : 'object-cover object-center'
+            }`}
           />
         </div>
       );
     }
     return (
-      <div className={`relative w-full h-full flex items-center justify-center bg-[#D8C3A5] ${className}`}>
+      <div className={`relative w-full h-full flex items-center justify-center bg-[#F2ECE3] ${className}`}>
         <VesselIllustrationSvg candle={candle} compact />
       </div>
     );

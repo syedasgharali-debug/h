@@ -41,7 +41,7 @@ export interface Order {
   items: OrderItem[];
   subtotal: number;
   shippingFee: number;
-  grandTotal: number; // Inclusive of 18% GST (CGST 9% + SGST 9%)
+  grandTotal: number;
   paymentMethod: PaymentMethod;
   paymentStatus: PaymentStatus;
   transactionId?: string;
@@ -176,21 +176,6 @@ export function saveCustomers(customers: CustomerAccount[]): void {
   }
 }
 
-/**
- * Computes inclusive 18% GST breakdown (CGST 9% + SGST 9%) for Indian Tax Invoices.
- */
-export function calculateGstBreakdown(inclusiveSubtotal: number): {
-  taxableValue: number;
-  cgst: number;
-  sgst: number;
-  totalTax: number;
-} {
-  const taxableValue = Math.round((inclusiveSubtotal / 1.18) * 100) / 100;
-  const totalTax = Math.round((inclusiveSubtotal - taxableValue) * 100) / 100;
-  const cgst = Math.round((totalTax / 2) * 100) / 100;
-  const sgst = Math.round((totalTax - cgst) * 100) / 100;
-  return { taxableValue, cgst, sgst, totalTax };
-}
 
 export function calculateOrderSavings(order: Order): {
   compareAtSubtotal: number;

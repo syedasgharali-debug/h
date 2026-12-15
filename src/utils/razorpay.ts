@@ -48,6 +48,25 @@ export interface VerifyRazorpayPaymentPayload {
 export interface VerifyRazorpayPaymentResponse {
   ok: boolean;
   verified?: boolean;
+  retryable?: boolean;
+  processing?: boolean;
+  order?: Order;
+  emailSent?: boolean;
+  whatsappSent?: boolean;
+  error?: string;
+}
+
+export interface ReconcileRazorpayOrderPayload {
+  internalOrderId: string;
+  razorpayOrderId: string;
+  orderToken: string;
+}
+
+export interface ReconcileRazorpayOrderResponse {
+  ok: boolean;
+  paid?: boolean;
+  status?: 'captured' | 'processing' | 'failed' | 'unpaid' | 'pending';
+  failureReason?: string;
   order?: Order;
   emailSent?: boolean;
   whatsappSent?: boolean;
@@ -82,6 +101,12 @@ export interface RazorpayCheckoutOptions {
   description: string;
   image?: string;
   order_id: string;
+  timeout?: number;
+  remember_customer?: boolean;
+  retry?: {
+    enabled: boolean;
+    max_count?: number;
+  };
   prefill?: {
     name?: string;
     email?: string;
@@ -113,9 +138,29 @@ declare global {
 }
 
 const RAZORPAY_CHECKOUT_SCRIPT_URL = 'https://checkout.razorpay.com/v1/checkout.js';
-const SCRIPT_LOAD_TIMEOUT_MS = 12000;
+const SCRIPT_LOAD_TIMEOUT_MS = 15000;
 
 let scriptLoadPromise: Promise<boolean> | null = null;
+
+function waitMs(ms: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+async function fetchJsonWithTimeout<T>(
+  url: string,
+  init: RequestInit,
+  timeoutMs = 18000
+): Promise<{ ok: boolean; status: number; data: T | null }> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { ...init, signal: controller.signal });
+    const data = (await res.json().catch(() => null)) as T | null;
+    return { ok: res.ok, status: res.status, data };
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
 
 /**
  * Dynamically loads the official Razorpay Standard Checkout SDK once per session,
@@ -167,18 +212,21 @@ export function loadRazorpayCheckoutScript(): Promise<boolean> {
 
 export async function fetchRazorpayStatus(): Promise<RazorpayGatewayStatus> {
   try {
-    const res = await fetch(`/api/razorpay/status?_t=${Date.now()}`, {
-      method: 'GET',
-      cache: 'no-store',
-      headers: {
-        Accept: 'application/json',
-        'Cache-Control': 'no-cache',
+    const { ok, status, data } = await fetchJsonWithTimeout<Partial<RazorpayGatewayStatus>>(
+      `/api/razorpay/status?_t=${Date.now()}`,
+      {
+        method: 'GET',
+        cache: 'no-store',
+        headers: {
+          Accept: 'application/json',
+          'Cache-Control': 'no-cache',
+        },
       },
-    });
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`);
+      10000
+    );
+    if (!ok || !data) {
+      throw new Error(`HTTP ${status}`);
     }
-    const data = (await res.json()) as Partial<RazorpayGatewayStatus>;
     const configured = Boolean(data.configured);
     return {
       ok: Boolean(data.ok ?? true),
@@ -212,46 +260,127 @@ export async function fetchRazorpayStatus(): Promise<RazorpayGatewayStatus> {
 export async function createRazorpayOrder(
   payload: CreateRazorpayOrderPayload
 ): Promise<CreateRazorpayOrderResponse> {
-  const res = await fetch('/api/razorpay/create-order', {
-    method: 'POST',
-    cache: 'no-store',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify(payload),
-  });
-  const data = (await res.json().catch(() => null)) as CreateRazorpayOrderResponse | null;
-  if (!res.ok || !data) {
+  try {
+    const { ok, status, data } = await fetchJsonWithTimeout<CreateRazorpayOrderResponse>(
+      '/api/razorpay/create-order',
+      {
+        method: 'POST',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(payload),
+      },
+      18000
+    );
+    if (!ok || !data) {
+      return {
+        ok: false,
+        code: data?.code,
+        missingKeys: data?.missingKeys,
+        error:
+          data?.error ||
+          (status >= 500
+            ? 'Payment server is temporarily unavailable. Please retry in a moment or choose Cash on Delivery.'
+            : 'Unable to initiate Razorpay order. Please check your details and try again.'),
+      };
+    }
+    return data;
+  } catch {
     return {
       ok: false,
-      code: data?.code,
-      missingKeys: data?.missingKeys,
-      error:
-        data?.error ||
-        (res.status >= 500
-          ? 'Payment server is temporarily unavailable (HTTP 500). Please retry in a moment or choose Cash on Delivery.'
-          : 'Unable to initiate Razorpay order. Please check your details and try again.'),
+      error: 'Connection timed out while starting Razorpay checkout. Please check your internet and retry.',
     };
   }
-  return data;
 }
 
 export async function verifyRazorpayPayment(
   payload: VerifyRazorpayPaymentPayload
 ): Promise<VerifyRazorpayPaymentResponse> {
-  const res = await fetch('/api/razorpay/verify-payment', {
-    method: 'POST',
-    cache: 'no-store',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify(payload),
-  });
-  const data = (await res.json().catch(() => null)) as VerifyRazorpayPaymentResponse | null;
-  if (!res.ok || !data) {
-    return {
+  let lastError: VerifyRazorpayPaymentResponse | null = null;
+
+  // Retry up to 2 additional times on transient network, 5xx, or 202 UPI-settling responses
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const { ok, status, data } = await fetchJsonWithTimeout<VerifyRazorpayPaymentResponse>(
+        '/api/razorpay/verify-payment',
+        {
+          method: 'POST',
+          cache: 'no-store',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify(payload),
+        },
+        18000
+      );
+
+      if (ok && data?.verified && data.order) {
+        return data;
+      }
+
+      const shouldRetry =
+        attempt < 2 && (status === 202 || status >= 500 || Boolean(data?.retryable));
+      if (shouldRetry) {
+        lastError = data ?? {
+          ok: false,
+          verified: false,
+          retryable: true,
+          error: 'Confirming your payment with Razorpay...',
+        };
+        await waitMs(1400 * (attempt + 1));
+        continue;
+      }
+
+      return {
+        ok: false,
+        verified: false,
+        retryable: Boolean(data?.retryable),
+        processing: Boolean(data?.processing),
+        error:
+          data?.error ||
+          'Payment verification could not complete yet. Please tap Check Payment Status below.',
+      };
+    } catch {
+      lastError = {
+        ok: false,
+        verified: false,
+        retryable: true,
+        error:
+          'Network interruption while verifying payment. Your payment is safe — tap Check Payment Status to confirm.',
+      };
+      if (attempt < 2) {
+        await waitMs(1400 * (attempt + 1));
+      }
+    }
+  }
+
+  return (
+    lastError ?? {
       ok: false,
       verified: false,
+      retryable: true,
       error:
-        data?.error ||
-        'Payment verification could not reach the server. Please retry or contact support with your Payment ID.',
-    };
+        'Payment verification could not reach the server. Please tap Check Payment Status or contact support.',
+    }
+  );
+}
+
+export async function reconcileRazorpayOrder(
+  payload: ReconcileRazorpayOrderPayload
+): Promise<ReconcileRazorpayOrderResponse> {
+  try {
+    const { ok, data } = await fetchJsonWithTimeout<ReconcileRazorpayOrderResponse>(
+      '/api/razorpay/reconcile-order',
+      {
+        method: 'POST',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(payload),
+      },
+      15000
+    );
+    if (!ok || !data) {
+      return { ok: false, paid: false, status: 'pending' };
+    }
+    return data;
+  } catch {
+    return { ok: false, paid: false, status: 'pending' };
   }
-  return data;
 }

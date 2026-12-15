@@ -7,6 +7,7 @@ import {
   handleNotifyOrder,
   handleRazorpayCreateOrder,
   handleRazorpayOrderStatus,
+  handleRazorpayReconcileOrder,
   handleRazorpayStatus,
   handleRazorpayVerifyPayment,
   handleRazorpayWebhook,
@@ -47,6 +48,11 @@ export function createApiApp() {
   // 4. Cryptographic HMAC-SHA256 signature + live capture verification
   app.post('/api/razorpay/verify-payment', (req: Request, res: Response) => {
     void handleRazorpayVerifyPayment(req, res);
+  });
+
+  // 4B. Server-side order payment reconciliation (recovers UPI/mobile callback drops)
+  app.post('/api/razorpay/reconcile-order', (req: Request, res: Response) => {
+    void handleRazorpayReconcileOrder(req, res);
   });
 
   // 5. Non-PII order status reconciliation

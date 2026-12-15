@@ -161,7 +161,7 @@ export function CustomerPortal({
               <p className="mt-2 text-xs leading-relaxed text-[#171717]">
                 {authTab === 'recover'
                   ? 'Verify your registered email address and 10-digit mobile number to set a new password.'
-                  : 'Track your handcrafted GLORYA shipments in real time and download GST tax invoices.'}
+                  : 'Track your handcrafted GLORYA shipments in real time and download order invoices.'}
               </p>
             </div>
 

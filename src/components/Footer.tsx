@@ -7,7 +7,6 @@ import {
   INSTAGRAM_URL,
   InstagramIcon,
 } from './SocialIcons';
-import { FestiveSectionDivider } from './FestiveMotifs';
 
 interface FooterProps {
   totalProducts: number;
@@ -59,25 +58,10 @@ export function Footer({
   };
 
   return (
-    <footer className="no-print bg-[#171717] text-[#FFFFFF] border-t border-[#171717]">
-      {/* Christmas & New Year 2026 Festive Greeting Strip */}
-      <div className="bg-[#064E3B] border-b border-[#D8C3A5]/35">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
-          <div className="flex items-center gap-3">
-            <FestiveSectionDivider tone="champagne" className="hidden sm:inline-flex" />
-            <p className="font-serif italic text-base sm:text-lg text-[#FFFFFF]">
-              Wishing you a luminous Christmas &amp; a joyful New Year 2026.
-            </p>
-          </div>
-          <p className="font-sans text-[10px] sm:text-[11px] font-semibold tracking-[0.14em] uppercase text-[#D8C3A5]">
-            Flat 30% OFF Holiday Sale · Live Sitewide
-          </p>
-        </div>
-      </div>
-
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-14 sm:py-16">
+    <footer className="no-print bg-[#171717] text-[#FFFFFF]">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-10 sm:py-12">
         {/* Clean 3-Column Footer Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-10 lg:gap-14">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 lg:gap-12">
           {/* Column 1: Shop */}
           <div>
             <h3 className="font-sans text-[11px] font-semibold tracking-[0.16em] text-[#D8C3A5] uppercase">
@@ -188,12 +172,9 @@ export function Footer({
 
           {/* Column 3: Newsletter & Studio Contact */}
           <div>
-            <h3 className="font-serif font-semibold text-2xl leading-snug text-[#FFFFFF]">
-              Get all GLORYA updates
+            <h3 className="font-serif font-semibold text-xl leading-snug text-[#FFFFFF]">
+              Stay in the loop
             </h3>
-            <p className="mt-1.5 font-sans text-xs text-[#D8C3A5] leading-relaxed">
-              Seasonal drops, holiday gifting edits, and small-batch candle releases from our Raipur studio.
-            </p>
 
             {status?.ok ? (
               <div className="mt-4 p-3.5 bg-[#064E3B] border border-[#D8C3A5] flex items-center gap-2 text-xs text-[#FFFFFF]">
@@ -265,7 +246,7 @@ export function Footer({
         </div>
 
         {/* Bottom Copyright & Policies Bar */}
-        <div className="mt-12 pt-5 border-t border-[#D8C3A5]/50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs font-sans text-[#D8C3A5]">
+        <div className="mt-8 pt-5 border-t border-[#D8C3A5]/35 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs font-sans text-[#D8C3A5]">
           <div className="flex items-center gap-3.5">
             <img
               src="/assets/aistudio/GLORYA_Candle_Elegant_Logo_79792ceb.png"

@@ -338,8 +338,8 @@ const CONTACT_FAQS = [
     a: 'GLORYA pours clean-burning soy and botanical wax blends paired with unbleached braided cotton wicks or crackling wooden wicks, depending on the vessel or sculptural form.',
   },
   {
-    q: 'What payment methods and GST invoices do you support?',
-    a: 'We support PhonePe UPI / QR / Cards and Cash on Delivery across serviceable Indian PIN codes. Every order includes an itemized 18% GST tax invoice (CGST 9% + SGST 9%).',
+    q: 'What payment methods and invoices do you support?',
+    a: 'We support Razorpay (UPI / QR / Cards / NetBanking) and Cash on Delivery across serviceable Indian PIN codes. Every order includes an itemized downloadable order invoice.',
   },
   {
     q: 'What if a candle arrives damaged in transit?',
@@ -732,7 +732,7 @@ export function ContactPage({
               Looking for an Existing Shipment?
             </h2>
             <p className="text-sm leading-relaxed text-[#D8C3A5]">
-              Check real-time packing and Pan-India dispatch milestones or download your 18% GST
+              Check real-time packing and Pan-India dispatch milestones or download your order
               invoice instantly using your Order ID.
             </p>
             <button
