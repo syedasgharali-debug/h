@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import dotenv from 'dotenv';
 import express, { type Request, type Response } from 'express';
 import fs from 'fs';
 import path from 'path';
@@ -12,6 +13,8 @@ import {
   handleRazorpayVerifyPayment,
   handleRazorpayWebhook,
 } from './api/_core.mjs';
+
+dotenv.config({ path: '.env.local', override: false });
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);

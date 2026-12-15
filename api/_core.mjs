@@ -110,6 +110,96 @@ const AUTHORITATIVE_CATALOG_ITEMS = [
     netWeight: '150 g (5.3 oz)',
     image: '/assets/aistudio/Gemini_Generated_Image_e8jniwe8jniwe8jn__7__5ac7c8a1.jpeg',
   },
+  {
+    id: 'glorya-11',
+    name: 'Golden Pine Christmas Tree Candle',
+    collection: 'Festive Collection',
+    price: 399,
+    originalPrice: 570,
+    netWeight: '165 g',
+    image: '/assets/aistudio/Gemini_Generated_Image_fhfef3fhfef3fhfe__1__ef429235.jpeg',
+  },
+  {
+    id: 'glorya-12',
+    name: 'Rustic Coconut Shell Holiday Candle',
+    collection: 'Festive Collection',
+    price: 449,
+    originalPrice: 641,
+    netWeight: '180 g',
+    image: '/assets/aistudio/Gemini_Generated_Image_nehd5pnehd5pnehd_1690c1fd.jpeg',
+  },
+  {
+    id: 'glorya-13',
+    name: 'Merry Christmas Carved Wood Bowl Candle',
+    collection: 'Festive Gift Collection',
+    price: 899,
+    originalPrice: 1284,
+    netWeight: '380 g',
+    image: '/assets/aistudio/Gemini_Generated_Image_ohg1yaohg1yaohg1__1__d7caac5c.jpeg',
+  },
+  {
+    id: 'glorya-14',
+    name: 'Ivory Sculpted Santa Claus Candle',
+    collection: 'Festive Collection',
+    price: 349,
+    originalPrice: 499,
+    netWeight: '145 g',
+    image: '/assets/aistudio/Gemini_Generated_Image_pwz4e1pwz4e1pwz4_b4a6a56c.jpeg',
+  },
+  {
+    id: 'glorya-15',
+    name: 'Spiced Orange & Cinnamon Wood Bowl Candle',
+    collection: 'Woody & Amber',
+    price: 699,
+    originalPrice: 999,
+    netWeight: '240 g',
+    image: '/assets/aistudio/Gemini_Generated_Image_qef85iqef85iqef8_7cc5faa3.jpeg',
+  },
+  {
+    id: 'glorya-16',
+    name: 'Nordic Ivory Reindeer Candle',
+    collection: 'Festive Collection',
+    price: 349,
+    originalPrice: 499,
+    netWeight: '130 g',
+    image: '/assets/aistudio/Gemini_Generated_Image_tw1bjutw1bjutw1b_2619d5bc.jpeg',
+  },
+  {
+    id: 'glorya-17',
+    name: 'Cozy Knit Christmas Stocking Candle',
+    collection: 'Festive Collection',
+    price: 399,
+    originalPrice: 570,
+    netWeight: '155 g',
+    image: '/assets/aistudio/Gemini_Generated_Image_zcjnhwzcjnhwzcjn_c1d85491.jpeg',
+  },
+  {
+    id: 'glorya-18',
+    name: 'Crimson Holly Bubble Cube Candle',
+    collection: 'Festive Collection',
+    price: 299,
+    originalPrice: 429,
+    netWeight: '150 g',
+    image: '/assets/aistudio/Gemini_Generated_Image_q7wf00q7wf00q7wf_9c228157.jpeg',
+  },
+  {
+    id: 'glorya-19',
+    name: 'Emerald Poinsettia Bubble Cube Candle',
+    collection: 'Festive Collection',
+    price: 299,
+    originalPrice: 429,
+    netWeight: '150 g',
+    image: '/assets/aistudio/Gemini_Generated_Image_q7wf00q7wf00q7wf__3__7119de46.jpeg',
+  },
+  {
+    id: 'glorya-20',
+    name: 'Ivory Frosted Berry Bubble Cube Candle',
+    collection: 'Premium Gift Collection',
+    price: 299,
+    originalPrice: 429,
+    netWeight: '150 g',
+    image: '/assets/aistudio/Gemini_Generated_Image_q7wf00q7wf00q7wf__6__0e1f1649.jpeg',
+  },
 ];
 
 const AUTHORITATIVE_CATALOG = new Map(
@@ -261,56 +351,113 @@ function readEnvNormalized(normalizedMap, ...names) {
   return '';
 }
 
+const KEY_ID_ENV_NAMES = [
+  'RAZORPAY_KEY_ID',
+  'RAZORPAY_API_KEY',
+  'RAZORPAY_LIVE_KEY_ID',
+  'RAZORPAY_TEST_KEY_ID',
+  'RAZORPAY_KEY',
+  'RZP_KEY_ID',
+  'RZP_LIVE_KEY_ID',
+  'NEXT_PUBLIC_RAZORPAY_KEY_ID',
+  'VITE_RAZORPAY_KEY_ID',
+];
+
+const KEY_SECRET_ENV_NAMES = [
+  'RAZORPAY_KEY_SECRET',
+  'RAZORPAY_API_SECRET',
+  'RAZORPAY_LIVE_KEY_SECRET',
+  'RAZORPAY_TEST_KEY_SECRET',
+  'RAZORPAY_SECRET',
+  'RAZORPAY_SECRET_KEY',
+  'RZP_KEY_SECRET',
+  'RZP_SECRET',
+];
+
+const WEBHOOK_SECRET_ENV_NAMES = [
+  'RAZORPAY_WEBHOOK_SECRET',
+  'RAZORPAY_WEBHOOK_KEY',
+  'RAZORPAY_WEBHOOK',
+  'RZP_WEBHOOK_SECRET',
+  'WEBHOOK_SECRET',
+];
+
+const KEY_ID_NAME_SET = new Set(KEY_ID_ENV_NAMES);
+const KEY_SECRET_NAME_SET = new Set(KEY_SECRET_ENV_NAMES);
+const WEBHOOK_SECRET_NAME_SET = new Set(WEBHOOK_SECRET_ENV_NAMES);
+const ALL_RAZORPAY_VAR_NAMES = new Set([
+  ...KEY_ID_ENV_NAMES,
+  ...KEY_SECRET_ENV_NAMES,
+  ...WEBHOOK_SECRET_ENV_NAMES,
+]);
+
+function normalizeEnvName(raw) {
+  return cleanEnvValue(raw).toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+}
+
+/**
+ * Strips accidental leading var-name prefixes if pasted like "RAZORPAY_KEY_ID=rzp_live_..."
+ * and rejects placeholder values equal to the variable name itself.
+ */
+function sanitizeCredentialCandidate(raw, aliases) {
+  let cleaned = cleanEnvValue(raw);
+  if (!cleaned) return '';
+  for (const alias of aliases) {
+    const prefixRe = new RegExp(`^${alias}\\s*[:=\\s]+`, 'i');
+    if (prefixRe.test(cleaned)) {
+      cleaned = cleanEnvValue(cleaned.replace(prefixRe, ''));
+    }
+  }
+  if (!cleaned || ALL_RAZORPAY_VAR_NAMES.has(normalizeEnvName(cleaned))) {
+    return '';
+  }
+  return cleaned;
+}
+
 /**
  * Reads Razorpay credentials strictly from server-side process.env.
  * Never logs or exposes RAZORPAY_KEY_SECRET or RAZORPAY_WEBHOOK_SECRET.
+ * Automatically handles trimmed quotes, normalized aliases, and accidentally swapped Key/Value
+ * pairs in hosting dashboards (e.g., value placed in Key column and RAZORPAY_KEY_ID in Value column).
  * Checkout requires ONLY RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET (not webhook secret).
  */
 export function getRazorpayServerConfig() {
   const normalizedEnv = new Map();
   const detectedRazorpayEnvVars = [];
+  let swappedEnvDetected = false;
 
   for (const [rawKey, rawVal] of Object.entries(process.env)) {
+    const cleanedKey = cleanEnvValue(rawKey);
     const cleanedVal = cleanEnvValue(rawVal);
-    if (/razor|rzp/i.test(rawKey)) {
-      detectedRazorpayEnvVars.push(rawKey);
+
+    // Only report safe uppercase variable names (never echo raw credential-like strings)
+    if (
+      /^[A-Z][A-Z0-9_]{2,45}$/.test(cleanedKey) &&
+      /RAZOR|RZP/.test(cleanedKey) &&
+      !cleanedKey.startsWith('RZP_LIVE_') &&
+      !cleanedKey.startsWith('RZP_TEST_')
+    ) {
+      detectedRazorpayEnvVars.push(cleanedKey);
     }
+
     if (!cleanedVal) continue;
-    const normKey = rawKey.trim().toUpperCase().replace(/[^A-Z0-9]+/g, '_');
-    if (!normalizedEnv.has(normKey)) {
+    const normKey = normalizeEnvName(cleanedKey);
+    if (normKey && !normalizedEnv.has(normKey)) {
       normalizedEnv.set(normKey, cleanedVal);
     }
   }
 
-  let keyId = readEnvNormalized(
-    normalizedEnv,
-    'RAZORPAY_KEY_ID',
-    'RAZORPAY_API_KEY',
-    'RAZORPAY_LIVE_KEY_ID',
-    'RAZORPAY_TEST_KEY_ID',
-    'RAZORPAY_KEY',
-    'RZP_KEY_ID',
-    'RZP_LIVE_KEY_ID',
-    'NEXT_PUBLIC_RAZORPAY_KEY_ID',
-    'VITE_RAZORPAY_KEY_ID'
+  let keyId = sanitizeCredentialCandidate(
+    readEnvNormalized(normalizedEnv, ...KEY_ID_ENV_NAMES),
+    KEY_ID_ENV_NAMES
   );
-  let keySecret = readEnvNormalized(
-    normalizedEnv,
-    'RAZORPAY_KEY_SECRET',
-    'RAZORPAY_API_SECRET',
-    'RAZORPAY_LIVE_KEY_SECRET',
-    'RAZORPAY_TEST_KEY_SECRET',
-    'RAZORPAY_SECRET',
-    'RAZORPAY_SECRET_KEY',
-    'RZP_KEY_SECRET',
-    'RZP_SECRET'
+  let keySecret = sanitizeCredentialCandidate(
+    readEnvNormalized(normalizedEnv, ...KEY_SECRET_ENV_NAMES),
+    KEY_SECRET_ENV_NAMES
   );
-  let webhookSecret = readEnvNormalized(
-    normalizedEnv,
-    'RAZORPAY_WEBHOOK_SECRET',
-    'RAZORPAY_WEBHOOK_KEY',
-    'RZP_WEBHOOK_SECRET',
-    'WEBHOOK_SECRET'
+  let webhookSecret = sanitizeCredentialCandidate(
+    readEnvNormalized(normalizedEnv, ...WEBHOOK_SECRET_ENV_NAMES),
+    WEBHOOK_SECRET_ENV_NAMES
   );
 
   // Smart fallback across any RAZORPAY/RZP-named env vars if custom naming was used
@@ -320,9 +467,39 @@ export function getRazorpayServerConfig() {
       if (!keyId && (val.startsWith('rzp_live_') || val.startsWith('rzp_test_'))) {
         keyId = val;
       } else if (!webhookSecret && normKey.includes('WEBHOOK')) {
-        webhookSecret = val;
+        webhookSecret = sanitizeCredentialCandidate(val, WEBHOOK_SECRET_ENV_NAMES);
       } else if (!keySecret && normKey.includes('SECRET') && !normKey.includes('WEBHOOK')) {
-        keySecret = val;
+        keySecret = sanitizeCredentialCandidate(val, KEY_SECRET_ENV_NAMES);
+      }
+    }
+  }
+
+  // Swapped Key/Value rescue: handles hosting dashboards where the credential was typed
+  // into the Key column and the variable name (e.g. RAZORPAY_KEY_ID) into the Value column.
+  if (!keyId || !keySecret || !webhookSecret) {
+    for (const [rawKey, rawVal] of Object.entries(process.env)) {
+      const cleanedKey = cleanEnvValue(rawKey);
+      const cleanedVal = cleanEnvValue(rawVal);
+      if (!cleanedKey || !cleanedVal) continue;
+
+      const normKey = normalizeEnvName(cleanedKey);
+      const normVal = normalizeEnvName(cleanedVal);
+      if (ALL_RAZORPAY_VAR_NAMES.has(normKey)) continue;
+
+      if (
+        !keyId &&
+        (cleanedKey.startsWith('rzp_live_') ||
+          cleanedKey.startsWith('rzp_test_') ||
+          KEY_ID_NAME_SET.has(normVal))
+      ) {
+        keyId = cleanedKey;
+        swappedEnvDetected = true;
+      } else if (!webhookSecret && WEBHOOK_SECRET_NAME_SET.has(normVal)) {
+        webhookSecret = cleanedKey;
+        swappedEnvDetected = true;
+      } else if (!keySecret && KEY_SECRET_NAME_SET.has(normVal)) {
+        keySecret = cleanedKey;
+        swappedEnvDetected = true;
       }
     }
   }
@@ -371,6 +548,7 @@ export function getRazorpayServerConfig() {
     maskedKeyId,
     webhookConfigured: hasWebhookSecret,
     missingKeys,
+    swappedEnvDetected,
     vercelEnv: process.env.VERCEL_ENV || process.env.NODE_ENV || 'unknown',
     vercelUrl: process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL || null,
     gitCommit: process.env.VERCEL_GIT_COMMIT_SHA ? process.env.VERCEL_GIT_COMMIT_SHA.slice(0, 7) : null,
@@ -861,6 +1039,7 @@ export async function handleRazorpayStatus(req, res) {
     maskedKeyId: cfg.maskedKeyId,
     webhookConfigured: cfg.webhookConfigured,
     missingKeys: cfg.missingKeys,
+    swappedEnvDetected: cfg.swappedEnvDetected,
     vercelEnv: cfg.vercelEnv,
     vercelUrl: cfg.vercelUrl,
     gitCommit: cfg.gitCommit,
