@@ -299,7 +299,7 @@ export function CartDrawer({
     setConfirmedOrder(newOrder);
     setStep('confirmed');
 
-    // Trigger automatic order forwarding to gloryacandle@gmail.com (zero SMTP required)
+    // Trigger automatic order forwarding to syedasgharkazmii@gmail.com (zero SMTP required)
     setNotifyResult({ pending: true, emailSent: false, whatsappSent: false });
     void fetch('/api/notify-order', {
       method: 'POST',
@@ -350,7 +350,7 @@ export function CartDrawer({
         whatsappSent: Boolean(whatsappSent),
       });
     } else {
-      // Forward verified paid order + product photos directly from browser to gloryacandle@gmail.com
+      // Forward verified paid order + product photos directly from browser to syedasgharkazmii@gmail.com
       setNotifyResult({
         pending: true,
         emailSent: false,

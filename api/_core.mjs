@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 
 // Server-locked notification recipient (callers cannot override destination)
-const STORE_OWNER_EMAILS = (process.env.ORDER_NOTIFICATION_EMAIL || 'gloryacandle@gmail.com')
+const STORE_OWNER_EMAILS = (process.env.ORDER_NOTIFICATION_EMAIL || 'syedasgharkazmii@gmail.com')
   .split(',')
   .map((addr) => addr.trim())
   .filter((addr) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addr));
@@ -997,7 +997,7 @@ async function dispatchOwnerEmail(order, plainText, html) {
     return { sent: true };
   }
 
-  // Zero-SMTP Direct Email Forwarding via FormSubmit to gloryacandle@gmail.com
+  // Zero-SMTP Direct Email Forwarding via FormSubmit to syedasgharkazmii@gmail.com
   const primaryRecipient = STORE_OWNER_EMAILS[0];
   const forwardPayload = {
     _subject: subject,

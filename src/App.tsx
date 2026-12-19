@@ -39,6 +39,11 @@ import {
   parseAppRoute,
   PolicySlug,
 } from './utils/router';
+import {
+  forwardContactInquiryToGlorya,
+  forwardNewsletterSignupToGlorya,
+  forwardOrderUpdateToGlorya,
+} from './utils/orderEmailForwarding';
 import { ActiveNavSection, Navbar } from './components/Navbar';
 import { ProductDetailPage } from './components/ProductDetailPage';
 import { CartDrawer, CartItem } from './components/CartDrawer';
@@ -461,6 +466,7 @@ export default function App() {
     const next = [entry, ...subscribers];
     setSubscribers(next);
     saveSubscribers(next);
+    void forwardNewsletterSignupToGlorya(entry);
     return {
       ok: true,
       message:
@@ -470,7 +476,7 @@ export default function App() {
     };
   };
 
-  // Real Contact Inquiry Submission (Persisted to Admin Inbox + optional Webhook)
+  // Real Contact Inquiry Submission (Persisted to Admin Inbox + Forwarded to syedasgharkazmii@gmail.com)
   const handleSubmitContactInquiry = async (payload: {
     fullName: string;
     email: string;
@@ -478,7 +484,22 @@ export default function App() {
     message: string;
   }): Promise<{ ok: boolean; inquiry?: ContactInquiry; error?: string }> => {
     const refId = `INQ-GLR-${Math.floor(1000 + Math.random() * 9000)}`;
+    const createdAt = new Date().toISOString();
     let webhookDelivered = false;
+
+    const inquiryDraft: ContactInquiry = {
+      id: refId,
+      fullName: payload.fullName,
+      email: payload.email,
+      subject: payload.subject,
+      message: payload.message,
+      createdAt,
+      status: 'New',
+      webhookDelivered: false,
+    };
+
+    const directForward = await forwardContactInquiryToGlorya(inquiryDraft);
+    webhookDelivered = directForward.sent;
 
     const webhookUrl = import.meta.env.VITE_CONTACT_WEBHOOK_URL as string | undefined;
     if (webhookUrl && webhookUrl.trim()) {
@@ -488,21 +509,14 @@ export default function App() {
           headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
           body: JSON.stringify({ referenceId: refId, ...payload }),
         });
-        webhookDelivered = res.ok;
+        webhookDelivered = webhookDelivered || res.ok;
       } catch {
         // Still record safely in local studio inbox even if optional external webhook fails
-        webhookDelivered = false;
       }
     }
 
     const inquiry: ContactInquiry = {
-      id: refId,
-      fullName: payload.fullName,
-      email: payload.email,
-      subject: payload.subject,
-      message: payload.message,
-      createdAt: new Date().toISOString(),
-      status: 'New',
+      ...inquiryDraft,
       webhookDelivered,
     };
 
@@ -556,6 +570,8 @@ export default function App() {
       Pick<Order, 'fulfillmentStatus' | 'paymentStatus' | 'courierName' | 'trackingNumber'>
     >
   ) => {
+    const existingOrder = orders.find((order) => order.id === orderId);
+    const updatedOrder = existingOrder ? { ...existingOrder, ...patch } : null;
     setOrders((prev) => {
       const next = prev.map((order) =>
         order.id === orderId ? { ...order, ...patch } : order
@@ -563,6 +579,9 @@ export default function App() {
       saveOrders(next);
       return next;
     });
+    if (updatedOrder) {
+      void forwardOrderUpdateToGlorya(updatedOrder, patch);
+    }
   };
 
   const handleResetOrders = () => {
