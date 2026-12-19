@@ -1,11 +1,7 @@
 import crypto from 'crypto';
-import nodemailer from 'nodemailer';
 
-// Server-locked notification recipients (callers cannot override destinations)
-const STORE_OWNER_EMAILS = (
-  process.env.ORDER_NOTIFICATION_EMAIL ||
-  'gloryacandle@gmail.com,syedasgharkazmii@gmail.com'
-)
+// Server-locked notification recipient (callers cannot override destination)
+const STORE_OWNER_EMAILS = (process.env.ORDER_NOTIFICATION_EMAIL || 'gloryacandle@gmail.com')
   .split(',')
   .map((addr) => addr.trim())
   .filter((addr) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addr));
@@ -235,6 +231,25 @@ function getClientIp(req) {
   return req.ip || req.socket?.remoteAddress || 'unknown';
 }
 
+function applyAllowedCors(req, res) {
+  const origin = getHeader(req, 'origin').trim();
+  if (origin && isAllowedStoreOrigin(req)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Accept, Cache-Control');
+    res.setHeader('Access-Control-Max-Age', '600');
+  }
+}
+
+function handlePreflight(req, res) {
+  if (req.method !== 'OPTIONS') return false;
+  applyAllowedCors(req, res);
+  res.statusCode = 204;
+  res.end();
+  return true;
+}
+
 function sendJson(res, statusCode, payload) {
   res.statusCode = statusCode;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -357,8 +372,11 @@ const KEY_ID_ENV_NAMES = [
   'RAZORPAY_LIVE_KEY_ID',
   'RAZORPAY_TEST_KEY_ID',
   'RAZORPAY_KEY',
+  'RAZOR_KEY_ID',
+  'RAZERPAY_KEY_ID',
   'RZP_KEY_ID',
   'RZP_LIVE_KEY_ID',
+  'KEY_ID',
   'NEXT_PUBLIC_RAZORPAY_KEY_ID',
   'VITE_RAZORPAY_KEY_ID',
 ];
@@ -370,16 +388,23 @@ const KEY_SECRET_ENV_NAMES = [
   'RAZORPAY_TEST_KEY_SECRET',
   'RAZORPAY_SECRET',
   'RAZORPAY_SECRET_KEY',
+  'RAZOR_KEY_SECRET',
+  'RAZERPAY_KEY_SECRET',
   'RZP_KEY_SECRET',
   'RZP_SECRET',
+  'KEY_SECRET',
+  'SECRET_KEY',
 ];
 
 const WEBHOOK_SECRET_ENV_NAMES = [
   'RAZORPAY_WEBHOOK_SECRET',
   'RAZORPAY_WEBHOOK_KEY',
   'RAZORPAY_WEBHOOK',
+  'RAZOR_WEBHOOK_SECRET',
+  'RAZERPAY_WEBHOOK_SECRET',
   'RZP_WEBHOOK_SECRET',
   'WEBHOOK_SECRET',
+  'WEBHOOK_KEY',
 ];
 
 const KEY_ID_NAME_SET = new Set(KEY_ID_ENV_NAMES);
@@ -433,7 +458,7 @@ export function getRazorpayServerConfig() {
     // Only report safe uppercase variable names (never echo raw credential-like strings)
     if (
       /^[A-Z][A-Z0-9_]{2,45}$/.test(cleanedKey) &&
-      /RAZOR|RZP/.test(cleanedKey) &&
+      /RAZOR|RAZER|RZP/.test(cleanedKey) &&
       !cleanedKey.startsWith('RZP_LIVE_') &&
       !cleanedKey.startsWith('RZP_TEST_')
     ) {
@@ -463,41 +488,69 @@ export function getRazorpayServerConfig() {
   // Smart fallback across any RAZORPAY/RZP-named env vars if custom naming was used
   if (!keyId || !keySecret || !webhookSecret) {
     for (const [normKey, val] of normalizedEnv.entries()) {
-      if (!/RAZOR|RZP/.test(normKey)) continue;
+      if (!/RAZOR|RAZER|RZP/.test(normKey)) continue;
       if (!keyId && (val.startsWith('rzp_live_') || val.startsWith('rzp_test_'))) {
         keyId = val;
       } else if (!webhookSecret && normKey.includes('WEBHOOK')) {
         webhookSecret = sanitizeCredentialCandidate(val, WEBHOOK_SECRET_ENV_NAMES);
-      } else if (!keySecret && normKey.includes('SECRET') && !normKey.includes('WEBHOOK')) {
+      } else if (!keySecret && normKey.includes('SECR') && !normKey.includes('WEBHOOK')) {
         keySecret = sanitizeCredentialCandidate(val, KEY_SECRET_ENV_NAMES);
       }
     }
   }
 
   // Swapped Key/Value rescue: handles hosting dashboards where the credential was typed
-  // into the Key column and the variable name (e.g. RAZORPAY_KEY_ID) into the Value column.
+  // into the Key column and the variable name (e.g. RAZORPAY_KEY_ID) into the Value column,
+  // or where Key ID was placed in Key and Key Secret in Value on a single row.
   if (!keyId || !keySecret || !webhookSecret) {
     for (const [rawKey, rawVal] of Object.entries(process.env)) {
       const cleanedKey = cleanEnvValue(rawKey);
       const cleanedVal = cleanEnvValue(rawVal);
-      if (!cleanedKey || !cleanedVal) continue;
+      if (!cleanedKey) continue;
 
       const normKey = normalizeEnvName(cleanedKey);
       const normVal = normalizeEnvName(cleanedVal);
       if (ALL_RAZORPAY_VAR_NAMES.has(normKey)) continue;
 
-      if (
-        !keyId &&
-        (cleanedKey.startsWith('rzp_live_') ||
-          cleanedKey.startsWith('rzp_test_') ||
-          KEY_ID_NAME_SET.has(normVal))
-      ) {
+      const keyLooksLikeRzpId =
+        cleanedKey.startsWith('rzp_live_') || cleanedKey.startsWith('rzp_test_');
+
+      if (!keyId && (keyLooksLikeRzpId || KEY_ID_NAME_SET.has(normVal))) {
         keyId = cleanedKey;
         swappedEnvDetected = true;
-      } else if (!webhookSecret && WEBHOOK_SECRET_NAME_SET.has(normVal)) {
+        // If user entered Key ID in Key box and Key Secret directly in Value box on the same row
+        if (
+          keyLooksLikeRzpId &&
+          !keySecret &&
+          cleanedVal.length >= 16 &&
+          /^[A-Za-z0-9_=-]+$/.test(cleanedVal) &&
+          !ALL_RAZORPAY_VAR_NAMES.has(normVal) &&
+          !/RAZOR|RAZER|RZP|KEY_ID|API_KEY|WEBHOOK/.test(normVal)
+        ) {
+          keySecret = cleanedVal;
+        }
+        continue;
+      }
+
+      if (!cleanedVal) continue;
+
+      if (
+        !webhookSecret &&
+        (WEBHOOK_SECRET_NAME_SET.has(normVal) ||
+          (normVal.includes('WEBHOOK') && normVal.length <= 40))
+      ) {
         webhookSecret = cleanedKey;
         swappedEnvDetected = true;
-      } else if (!keySecret && KEY_SECRET_NAME_SET.has(normVal)) {
+      } else if (
+        !keySecret &&
+        !normVal.includes('WEBHOOK') &&
+        (KEY_SECRET_NAME_SET.has(normVal) ||
+          normVal.includes('KEY_SECRET') ||
+          normVal.includes('SECRET_KEY') ||
+          normVal.includes('API_SECRET') ||
+          ((normVal.includes('RAZOR') || normVal.includes('RAZER') || normVal.includes('RZP')) &&
+            normVal.includes('SECR')))
+      ) {
         keySecret = cleanedKey;
         swappedEnvDetected = true;
       }
@@ -679,13 +732,18 @@ function validateCodOrderBody(body) {
     ) {
       return null;
     }
+    const rawImg = cleanStr(item.image, 260);
+    const safeImage =
+      rawImg.startsWith('/assets/') || rawImg.startsWith('/src/assets/') ? rawImg : undefined;
     items.push({
       candleId: cleanStr(item.candleId, 60) || undefined,
       name,
       collection,
       unitPrice,
       quantity,
+      netWeight: cleanStr(item.netWeight, 40) || undefined,
       variant: cleanStr(item.variant, 80) || undefined,
+      image: safeImage,
     });
   }
 
@@ -751,14 +809,24 @@ function verifyOrderToken(token, keySecret) {
   }
 }
 
+function resolveStoreImageUrl(imagePath) {
+  if (typeof imagePath !== 'string') return '';
+  const trimmed = imagePath.trim();
+  if (trimmed.startsWith('/assets/') || trimmed.startsWith('/src/assets/')) {
+    return `${PRIMARY_STORE_DOMAIN}${encodeURI(trimmed)}`;
+  }
+  return '';
+}
+
 function buildOrderPlainText(order) {
   const itemLines = order.items
-    .map(
-      (item, idx) =>
-        `${idx + 1}. ${item.name}${item.variant ? ` (${item.variant})` : ''} × ${item.quantity} — ${formatINR(
-          item.unitPrice * item.quantity
-        )}`
-    )
+    .map((item, idx) => {
+      const imgUrl = resolveStoreImageUrl(item.image);
+      const base = `${idx + 1}. ${item.name}${item.variant ? ` (${item.variant})` : ''}${
+        item.netWeight ? ` [${item.netWeight}]` : ''
+      } × ${item.quantity} — ${formatINR(item.unitPrice * item.quantity)}`;
+      return imgUrl ? `${base}\n   Image: ${imgUrl}` : base;
+    })
     .join('\n');
 
   const paymentLine =
@@ -780,7 +848,7 @@ function buildOrderPlainText(order) {
     `Email: ${order.shipping.email}`,
     `Delivery Address: ${order.shipping.street}, ${order.shipping.city}, ${order.shipping.state} - ${order.shipping.pinCode}`,
     '',
-    'Items Ordered:',
+    'Items Ordered & Product Photos:',
     itemLines,
     order.giftNote ? `\nHoliday Gift Note: "${order.giftNote}"` : '',
     '',
@@ -795,23 +863,39 @@ function buildOrderPlainText(order) {
 
 function buildOrderEmailHtml(order) {
   const rowsHtml = order.items
-    .map(
-      (item) => `
+    .map((item) => {
+      const imgUrl = resolveStoreImageUrl(item.image);
+      const safeImgUrl = imgUrl ? escapeHtml(imgUrl) : '';
+      return `
       <tr>
-        <td style="padding:10px 12px;border-bottom:1px solid #171717;font-size:13px;color:#171717;">
+        <td style="padding:10px 12px;border-bottom:1px solid #171717;width:72px;vertical-align:top;">
+          ${
+            safeImgUrl
+              ? `<a href="${safeImgUrl}" target="_blank" rel="noopener noreferrer"><img src="${safeImgUrl}" alt="${escapeHtml(
+                  item.name
+                )}" width="64" height="80" style="display:block;width:64px;height:80px;object-fit:cover;border:1px solid #171717;" /></a>`
+              : ''
+          }
+        </td>
+        <td style="padding:10px 12px;border-bottom:1px solid #171717;font-size:13px;color:#171717;vertical-align:top;">
           <strong>${escapeHtml(item.name)}</strong><br/>
           <span style="font-size:11px;color:#064E3B;">${escapeHtml(item.collection)}${
             item.variant ? ` · ${escapeHtml(item.variant)}` : ''
-          }</span>
+          }${item.netWeight ? ` · ${escapeHtml(item.netWeight)}` : ''}</span>
+          ${
+            safeImgUrl
+              ? `<br/><a href="${safeImgUrl}" target="_blank" rel="noopener noreferrer" style="font-size:11px;color:#064E3B;text-decoration:underline;">View Product Image</a>`
+              : ''
+          }
         </td>
-        <td style="padding:10px 12px;border-bottom:1px solid #171717;font-size:13px;text-align:center;color:#171717;">
+        <td style="padding:10px 12px;border-bottom:1px solid #171717;font-size:13px;text-align:center;color:#171717;vertical-align:top;">
           ${item.quantity}
         </td>
-        <td style="padding:10px 12px;border-bottom:1px solid #171717;font-size:13px;text-align:right;color:#171717;">
+        <td style="padding:10px 12px;border-bottom:1px solid #171717;font-size:13px;text-align:right;color:#171717;vertical-align:top;">
           ${escapeHtml(formatINR(item.unitPrice * item.quantity))}
         </td>
-      </tr>`
-    )
+      </tr>`;
+    })
     .join('');
 
   const paymentDisplay =
@@ -824,7 +908,7 @@ function buildOrderEmailHtml(order) {
   return `<!doctype html>
 <html>
 <body style="margin:0;padding:24px;background:#D8C3A5;font-family:Arial,Helvetica,sans-serif;color:#171717;">
-  <div style="max-width:620px;margin:0 auto;background:#FFFFFF;border:1px solid #171717;">
+  <div style="max-width:640px;margin:0 auto;background:#FFFFFF;border:1px solid #171717;">
     <div style="background:#064E3B;color:#FFFFFF;padding:20px 24px;border-bottom:1px solid #171717;">
       <p style="margin:0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#D8C3A5;">GLORYA CANDLE STUDIO</p>
       <h1 style="margin:6px 0 0;font-size:22px;font-weight:600;color:#FFFFFF;">New Order Received — #${escapeHtml(order.id)}</h1>
@@ -842,10 +926,12 @@ function buildOrderEmailHtml(order) {
         <strong>Mobile:</strong> +91 ${escapeHtml(order.shipping.mobile)}<br/>
         <strong>Email:</strong> ${escapeHtml(order.shipping.email)}<br/>
         <strong>Shipping Address:</strong> ${escapeHtml(order.shipping.street)}, ${escapeHtml(order.shipping.city)}, ${escapeHtml(order.shipping.state)} — ${escapeHtml(order.shipping.pinCode)}
+        ${order.giftNote ? `<br/><strong>Holiday Gift Note:</strong> ${escapeHtml(order.giftNote)}` : ''}
       </div>
       <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border:1px solid #171717;margin-bottom:18px;">
         <thead>
           <tr style="background:#171717;color:#FFFFFF;">
+            <th align="left" style="padding:10px 12px;font-size:11px;letter-spacing:1px;text-transform:uppercase;">Photo</th>
             <th align="left" style="padding:10px 12px;font-size:11px;letter-spacing:1px;text-transform:uppercase;">Creation</th>
             <th align="center" style="padding:10px 12px;font-size:11px;letter-spacing:1px;text-transform:uppercase;">Qty</th>
             <th align="right" style="padding:10px 12px;font-size:11px;letter-spacing:1px;text-transform:uppercase;">Amount</th>
@@ -874,55 +960,110 @@ function buildOrderEmailHtml(order) {
 }
 
 async function dispatchOwnerEmail(order, plainText, html) {
-  const subject = `GLORYA New Order #${order.id} — ${formatINR(order.grandTotal)} (${order.shipping.fullName})`;
+  const isOnlinePaid = order.paymentMethod === 'Razorpay';
+  const subject = `GLORYA New Order #${order.id} — ${formatINR(order.grandTotal)} (${
+    isOnlinePaid ? 'PAID ONLINE' : 'COD'
+  }) — ${order.shipping.fullName}`;
 
-  const smtpUser = process.env.SMTP_USER?.trim();
-  const smtpPass = process.env.SMTP_PASS?.trim();
-  if (smtpUser && smtpPass && STORE_OWNER_EMAILS.length > 0) {
-    const smtpHost = process.env.SMTP_HOST?.trim() || 'smtp.gmail.com';
-    const smtpPort = Number(process.env.SMTP_PORT || 465);
-    const transporter = nodemailer.createTransport({
-      host: smtpHost,
-      port: smtpPort,
-      secure: smtpPort === 465,
-      auth: { user: smtpUser, pass: smtpPass },
-    });
-
-    await transporter.sendMail({
-      from: `"GLORYA Candle Orders" <${smtpUser}>`,
-      to: STORE_OWNER_EMAILS,
-      replyTo: order.shipping.email,
-      subject,
-      text: plainText,
-      html,
-    });
-    return { sent: true };
+  if (STORE_OWNER_EMAILS.length === 0) {
+    return { sent: false };
   }
 
+  // Optional Resend API (only if explicitly configured)
   const resendKey = process.env.RESEND_API_KEY?.trim();
-  if (resendKey && STORE_OWNER_EMAILS.length > 0) {
+  if (resendKey) {
     const fromEmail =
       process.env.RESEND_FROM_EMAIL?.trim() || 'GLORYA Orders <onboarding@resend.dev>';
-    const res = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${resendKey}`,
-        'Content-Type': 'application/json',
+    const res = await fetchWithTimeout(
+      'https://api.resend.com/emails',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${resendKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from: fromEmail,
+          to: STORE_OWNER_EMAILS,
+          reply_to: order.shipping.email,
+          subject,
+          text: plainText,
+          html,
+        }),
       },
-      body: JSON.stringify({
-        from: fromEmail,
-        to: STORE_OWNER_EMAILS,
-        reply_to: order.shipping.email,
-        subject,
-        text: plainText,
-        html,
-      }),
-    });
+      4500
+    );
     if (!res.ok) throw new Error(`Resend HTTP ${res.status}`);
     return { sent: true };
   }
 
-  return { sent: false };
+  // Zero-SMTP Direct Email Forwarding via FormSubmit to gloryacandle@gmail.com
+  const primaryRecipient = STORE_OWNER_EMAILS[0];
+  const forwardPayload = {
+    _subject: subject,
+    _template: 'table',
+    _captcha: 'false',
+    _replyto: order.shipping.email,
+    _url: `${PRIMARY_STORE_DOMAIN}/`,
+    'Order ID': `#${order.id}`,
+    'Invoice Number': order.invoiceNumber,
+    'Order Date': order.createdAt,
+    'Payment Mode & Status': isOnlinePaid
+      ? `Razorpay Online (${order.paymentStatus})`
+      : `Cash on Delivery (${order.paymentStatus})`,
+    ...(order.razorpayPaymentId ? { 'Razorpay Payment ID': order.razorpayPaymentId } : {}),
+    ...(order.razorpayOrderId ? { 'Razorpay Order ID': order.razorpayOrderId } : {}),
+    'Customer Name': order.shipping.fullName,
+    'Customer Mobile': `+91 ${order.shipping.mobile}`,
+    'Customer Email': order.shipping.email,
+    'Delivery Address': `${order.shipping.street}, ${order.shipping.city}, ${order.shipping.state} - ${order.shipping.pinCode}`,
+    ...(order.giftNote ? { 'Holiday Gift Note': order.giftNote } : {}),
+  };
+
+  const photoSummary = [];
+  order.items.forEach((item, idx) => {
+    const n = idx + 1;
+    const imgUrl = resolveStoreImageUrl(item.image);
+    forwardPayload[`Item ${n}`] = `${item.name} (${item.collection})${
+      item.variant ? ` | Fragrance: ${item.variant}` : ''
+    }${item.netWeight ? ` | Weight: ${item.netWeight}` : ''} | Qty: ${item.quantity} × ${formatINR(
+      item.unitPrice
+    )} = ${formatINR(item.unitPrice * item.quantity)}`;
+    if (imgUrl) {
+      forwardPayload[`Item ${n} Image`] = imgUrl;
+      photoSummary.push(`${n}. ${item.name}: ${imgUrl}`);
+    }
+  });
+  if (photoSummary.length > 0) {
+    forwardPayload['All Ordered Product Photos'] = photoSummary.join('\n');
+  }
+  forwardPayload['Subtotal'] = formatINR(order.subtotal);
+  forwardPayload['Shipping'] = order.shippingFee === 0 ? 'FREE' : formatINR(order.shippingFee);
+  forwardPayload['Grand Total'] = formatINR(order.grandTotal);
+
+  const forwardRes = await fetchWithTimeout(
+    `https://formsubmit.co/ajax/${encodeURIComponent(primaryRecipient)}`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Origin: PRIMARY_STORE_DOMAIN,
+        Referer: `${PRIMARY_STORE_DOMAIN}/`,
+      },
+      body: JSON.stringify(forwardPayload),
+    },
+    4500
+  );
+
+  const forwardJson = await forwardRes.json().catch(() => null);
+  const ok =
+    forwardRes.ok &&
+    (forwardJson?.success === true ||
+      forwardJson?.success === 'true' ||
+      String(forwardJson?.message || '').toLowerCase().includes('success'));
+
+  return { sent: Boolean(ok) };
 }
 
 async function dispatchOwnerWhatsApp(plainText) {
@@ -993,14 +1134,14 @@ async function notifyOwnerOnce(order) {
   const plainText = buildOrderPlainText(order);
   const html = buildOrderEmailHtml(order);
 
-  // Run email & WhatsApp in parallel with a strict 3.5s cap so slow SMTP/APIs never time out payment confirmation
+  // Run email forwarding & WhatsApp in parallel with a 5s cap so checkout never stalls
   const [emailOutcome, waOutcome] = await Promise.all([
     withTimeout(
       dispatchOwnerEmail(order, plainText, html).catch((err) => {
         console.error('[GLORYA] Order email dispatch failed:', err instanceof Error ? err.message : 'Unknown');
         return { sent: false };
       }),
-      3500,
+      5000,
       { sent: false }
     ),
     withTimeout(
@@ -1024,6 +1165,8 @@ async function notifyOwnerOnce(order) {
  * 1. GET /api/razorpay/status — Diagnostic status (zero secrets exposed)
  * ========================================================================== */
 export async function handleRazorpayStatus(req, res) {
+  if (handlePreflight(req, res)) return;
+  applyAllowedCors(req, res);
   if (req.method !== 'GET') {
     return sendJson(res, 405, { ok: false, error: 'Method not allowed.' });
   }
@@ -1051,6 +1194,8 @@ export async function handleRazorpayStatus(req, res) {
  * 2. POST /api/razorpay/create-order — Authoritative server-side order creation
  * ========================================================================== */
 export async function handleRazorpayCreateOrder(req, res) {
+  if (handlePreflight(req, res)) return;
+  applyAllowedCors(req, res);
   if (req.method !== 'POST') {
     return sendJson(res, 405, { ok: false, error: 'Method not allowed.' });
   }
@@ -1234,6 +1379,8 @@ export async function handleRazorpayCreateOrder(req, res) {
  * 3. POST /api/razorpay/verify-payment — HMAC-SHA256 + live capture audit
  * ========================================================================== */
 export async function handleRazorpayVerifyPayment(req, res) {
+  if (handlePreflight(req, res)) return;
+  applyAllowedCors(req, res);
   if (req.method !== 'POST') {
     return sendJson(res, 405, { ok: false, verified: false, error: 'Method not allowed.' });
   }
@@ -1460,6 +1607,8 @@ export async function handleRazorpayVerifyPayment(req, res) {
  * closed early or a mobile UPI app switch interrupted the JS callback.
  * ========================================================================== */
 export async function handleRazorpayReconcileOrder(req, res) {
+  if (handlePreflight(req, res)) return;
+  applyAllowedCors(req, res);
   if (req.method !== 'POST') {
     return sendJson(res, 405, { ok: false, paid: false, error: 'Method not allowed.' });
   }
@@ -1754,6 +1903,8 @@ export async function handleRazorpayWebhook(req, res) {
  * 5. GET /api/razorpay/order-status/:internalOrderId — Non-PII order check
  * ========================================================================== */
 export async function handleRazorpayOrderStatus(req, res, internalOrderIdParam) {
+  if (handlePreflight(req, res)) return;
+  applyAllowedCors(req, res);
   if (req.method !== 'GET') {
     return sendJson(res, 405, { ok: false, error: 'Method not allowed.' });
   }
@@ -1781,6 +1932,8 @@ export async function handleRazorpayOrderStatus(req, res, internalOrderIdParam) 
  * 6. POST /api/notify-order — Strictly COD owner notification
  * ========================================================================== */
 export async function handleNotifyOrder(req, res) {
+  if (handlePreflight(req, res)) return;
+  applyAllowedCors(req, res);
   if (req.method !== 'POST') {
     return sendJson(res, 405, { ok: false, error: 'Method not allowed.' });
   }
@@ -1821,6 +1974,8 @@ export async function handleNotifyOrder(req, res) {
       name: catalogCandle ? catalogCandle.name : item.name,
       collection: catalogCandle ? catalogCandle.collection : item.collection,
       unitPrice,
+      netWeight: catalogCandle ? catalogCandle.netWeight : item.netWeight,
+      image: catalogCandle ? catalogCandle.image : item.image,
     });
   }
 

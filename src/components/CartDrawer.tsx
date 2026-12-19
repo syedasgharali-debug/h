@@ -32,6 +32,7 @@ import {
   verifyRazorpayPayment,
 } from '../utils/razorpay';
 import { downloadOrderInvoicePdf } from '../utils/invoicePdf';
+import { forwardOrderEmailToGlorya } from '../utils/orderEmailForwarding';
 import { CandleArtwork } from './CandleArtwork';
 import {
   buildOrderWhatsAppUrl,
@@ -298,7 +299,7 @@ export function CartDrawer({
     setConfirmedOrder(newOrder);
     setStep('confirmed');
 
-    // Trigger server-side studio notification
+    // Trigger automatic order forwarding to gloryacandle@gmail.com (zero SMTP required)
     setNotifyResult({ pending: true, emailSent: false, whatsappSent: false });
     void fetch('/api/notify-order', {
       method: 'POST',
@@ -306,15 +307,25 @@ export function CartDrawer({
       body: JSON.stringify(newOrder),
     })
       .then((res) => (res.ok ? res.json() : null))
-      .then((data: { emailSent?: boolean; whatsappSent?: boolean } | null) => {
+      .then(async (data: { emailSent?: boolean; whatsappSent?: boolean } | null) => {
+        let emailSent = Boolean(data?.emailSent);
+        if (!emailSent) {
+          const direct = await forwardOrderEmailToGlorya(newOrder);
+          emailSent = direct.sent;
+        }
         setNotifyResult({
           pending: false,
-          emailSent: Boolean(data?.emailSent),
+          emailSent,
           whatsappSent: Boolean(data?.whatsappSent),
         });
       })
-      .catch(() => {
-        setNotifyResult({ pending: false, emailSent: false, whatsappSent: false });
+      .catch(async () => {
+        const direct = await forwardOrderEmailToGlorya(newOrder);
+        setNotifyResult({
+          pending: false,
+          emailSent: direct.sent,
+          whatsappSent: false,
+        });
       });
   };
 
@@ -327,15 +338,32 @@ export function CartDrawer({
     setPendingRzpSession(null);
     onOrderCreated(order);
     setConfirmedOrder(order);
-    setNotifyResult({
-      pending: false,
-      emailSent: Boolean(emailSent),
-      whatsappSent: Boolean(whatsappSent),
-    });
     setFormError('');
     setPaymentBusy('idle');
     setPaymentRetryAvailable(false);
     setStep('confirmed');
+
+    if (emailSent) {
+      setNotifyResult({
+        pending: false,
+        emailSent: true,
+        whatsappSent: Boolean(whatsappSent),
+      });
+    } else {
+      // Forward verified paid order + product photos directly from browser to gloryacandle@gmail.com
+      setNotifyResult({
+        pending: true,
+        emailSent: false,
+        whatsappSent: Boolean(whatsappSent),
+      });
+      void forwardOrderEmailToGlorya(order).then((direct) => {
+        setNotifyResult({
+          pending: false,
+          emailSent: direct.sent,
+          whatsappSent: Boolean(whatsappSent),
+        });
+      });
+    }
   };
 
   const checkPendingOrderStatus = async (

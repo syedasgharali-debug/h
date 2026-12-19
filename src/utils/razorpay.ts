@@ -260,36 +260,49 @@ export async function fetchRazorpayStatus(): Promise<RazorpayGatewayStatus> {
 export async function createRazorpayOrder(
   payload: CreateRazorpayOrderPayload
 ): Promise<CreateRazorpayOrderResponse> {
-  try {
-    const { ok, status, data } = await fetchJsonWithTimeout<CreateRazorpayOrderResponse>(
-      '/api/razorpay/create-order',
-      {
-        method: 'POST',
-        cache: 'no-store',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify(payload),
-      },
-      18000
-    );
-    if (!ok || !data) {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const { ok, status, data } = await fetchJsonWithTimeout<CreateRazorpayOrderResponse>(
+        '/api/razorpay/create-order',
+        {
+          method: 'POST',
+          cache: 'no-store',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify(payload),
+        },
+        25000
+      );
+      if (!ok || !data) {
+        return {
+          ok: false,
+          code: data?.code,
+          missingKeys: data?.missingKeys,
+          error:
+            data?.error ||
+            (status >= 500
+              ? 'Payment server is temporarily unavailable. Please retry in a moment or choose Cash on Delivery.'
+              : 'Unable to initiate Razorpay order. Please check your details and try again.'),
+        };
+      }
+      return data;
+    } catch (err) {
+      if (attempt === 0) {
+        await waitMs(900);
+        continue;
+      }
+      const isAbort = err instanceof DOMException && err.name === 'AbortError';
       return {
         ok: false,
-        code: data?.code,
-        missingKeys: data?.missingKeys,
-        error:
-          data?.error ||
-          (status >= 500
-            ? 'Payment server is temporarily unavailable. Please retry in a moment or choose Cash on Delivery.'
-            : 'Unable to initiate Razorpay order. Please check your details and try again.'),
+        error: isAbort
+          ? 'Razorpay server took too long to respond. Please tap Retry Razorpay Payment.'
+          : 'Could not reach the payment server. Please ensure you are on https://www.gloryacandles.com and tap Retry Razorpay Payment.',
       };
     }
-    return data;
-  } catch {
-    return {
-      ok: false,
-      error: 'Connection timed out while starting Razorpay checkout. Please check your internet and retry.',
-    };
   }
+  return {
+    ok: false,
+    error: 'Unable to reach the payment server right now. Please tap Retry Razorpay Payment.',
+  };
 }
 
 export async function verifyRazorpayPayment(

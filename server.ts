@@ -39,32 +39,32 @@ export function createApiApp() {
   app.use(express.json({ limit: '50kb' }));
 
   // 2. Masked Razorpay gateway status
-  app.get('/api/razorpay/status', (req: Request, res: Response) => {
+  app.all('/api/razorpay/status', (req: Request, res: Response) => {
     void handleRazorpayStatus(req, res);
   });
 
   // 3. Server-authoritative Razorpay order creation
-  app.post('/api/razorpay/create-order', (req: Request, res: Response) => {
+  app.all('/api/razorpay/create-order', (req: Request, res: Response) => {
     void handleRazorpayCreateOrder(req, res);
   });
 
   // 4. Cryptographic HMAC-SHA256 signature + live capture verification
-  app.post('/api/razorpay/verify-payment', (req: Request, res: Response) => {
+  app.all('/api/razorpay/verify-payment', (req: Request, res: Response) => {
     void handleRazorpayVerifyPayment(req, res);
   });
 
   // 4B. Server-side order payment reconciliation (recovers UPI/mobile callback drops)
-  app.post('/api/razorpay/reconcile-order', (req: Request, res: Response) => {
+  app.all('/api/razorpay/reconcile-order', (req: Request, res: Response) => {
     void handleRazorpayReconcileOrder(req, res);
   });
 
   // 5. Non-PII order status reconciliation
-  app.get('/api/razorpay/order-status/:internalOrderId', (req: Request, res: Response) => {
+  app.all('/api/razorpay/order-status/:internalOrderId', (req: Request, res: Response) => {
     void handleRazorpayOrderStatus(req, res, req.params.internalOrderId);
   });
 
   // 6. COD order owner notification route
-  app.post('/api/notify-order', (req: Request, res: Response) => {
+  app.all('/api/notify-order', (req: Request, res: Response) => {
     void handleNotifyOrder(req, res);
   });
 
