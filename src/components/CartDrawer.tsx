@@ -36,7 +36,7 @@ import { forwardOrderEmailToGlorya } from '../utils/orderEmailForwarding';
 import { CandleArtwork } from './CandleArtwork';
 import {
   buildOrderWhatsAppUrl,
-  GLORYA_ORDER_EMAIL,
+  GLORYA_ORDER_EMAILS_DISPLAY,
   GLORYA_WHATSAPP_DISPLAY,
   WhatsAppIcon,
 } from './SocialIcons';
@@ -1328,12 +1328,12 @@ export function CartDrawer({
                     </p>
                     <p className="mt-1">
                       {notifyResult.pending
-                        ? `Sending order alert to ${GLORYA_ORDER_EMAIL} & WhatsApp (${GLORYA_WHATSAPP_DISPLAY})...`
+                        ? `Sending order alert to ${GLORYA_ORDER_EMAILS_DISPLAY} & WhatsApp (${GLORYA_WHATSAPP_DISPLAY})...`
                         : notifyResult.emailSent && notifyResult.whatsappSent
-                          ? `Order confirmation sent to ${GLORYA_ORDER_EMAIL} and WhatsApp (${GLORYA_WHATSAPP_DISPLAY}).`
+                          ? `Order confirmation sent to ${GLORYA_ORDER_EMAILS_DISPLAY} and WhatsApp (${GLORYA_WHATSAPP_DISPLAY}).`
                           : notifyResult.emailSent
-                            ? `Email confirmation sent to ${GLORYA_ORDER_EMAIL}. Tap below to share your receipt on WhatsApp (${GLORYA_WHATSAPP_DISPLAY}).`
-                            : `Confirm your order receipt directly with our studio on WhatsApp (${GLORYA_WHATSAPP_DISPLAY}) or via ${GLORYA_ORDER_EMAIL}.`}
+                            ? `Email confirmation sent to ${GLORYA_ORDER_EMAILS_DISPLAY}. Tap below to share your receipt on WhatsApp (${GLORYA_WHATSAPP_DISPLAY}).`
+                            : `Confirm your order receipt directly with our studio on WhatsApp (${GLORYA_WHATSAPP_DISPLAY}) or via ${GLORYA_ORDER_EMAILS_DISPLAY}.`}
                     </p>
                   </div>
 

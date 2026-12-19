@@ -1,10 +1,9 @@
 import { formatINR } from '../data/candles';
 import type { Order } from '../data/orders';
 import type { ContactInquiry, NewsletterSubscriber } from '../data/storeState';
-import { GLORYA_ORDER_EMAIL } from '../components/SocialIcons';
+import { GLORYA_ORDER_EMAILS } from '../components/SocialIcons';
 
 const STORE_PUBLIC_ORIGIN = 'https://www.gloryacandles.com';
-const FORMSUBMIT_AJAX_ENDPOINT = `https://formsubmit.co/ajax/${GLORYA_ORDER_EMAIL}`;
 
 const forwardedOrderIds = new Set<string>();
 
@@ -73,14 +72,15 @@ async function postViaSameOriginApi(
   }
 }
 
-async function postToFormSubmit(
+async function postToSingleRecipient(
+  recipient: string,
   payload: Record<string, string>
-): Promise<EmailForwardResult> {
+): Promise<{ sent: boolean; activationRequired: boolean; reachable: boolean }> {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), 12000);
 
   try {
-    const res = await fetch(FORMSUBMIT_AJAX_ENDPOINT, {
+    const res = await fetch(`https://formsubmit.co/ajax/${recipient}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -108,16 +108,40 @@ async function postToFormSubmit(
 
     const needsActivation = msg.includes('activat');
 
-    if (succeeded) {
-      return { sent: true, activationRequired: false };
-    }
-    if (needsActivation) {
-      return { sent: false, activationRequired: true };
-    }
+    return {
+      sent: Boolean(succeeded),
+      activationRequired: needsActivation,
+      reachable: true,
+    };
   } catch {
-    // Fall through to same-origin /api/forward-email backup (bypasses browser ad/tracker blockers)
+    return { sent: false, activationRequired: false, reachable: false };
   } finally {
     window.clearTimeout(timer);
+  }
+}
+
+async function postToFormSubmit(
+  payload: Record<string, string>
+): Promise<EmailForwardResult> {
+  const results = await Promise.all(
+    GLORYA_ORDER_EMAILS.map((recipient) => postToSingleRecipient(recipient, payload))
+  );
+
+  const anySent = results.some((r) => r.sent);
+  const anyActivation = results.some((r) => r.activationRequired);
+  const anyReachable = results.some((r) => r.reachable);
+
+  if (anySent || anyActivation) {
+    return {
+      sent: anySent,
+      activationRequired: anyActivation,
+    };
+  }
+
+  // If browser privacy shields or ad blockers blocked direct FormSubmit requests,
+  // forward via same-origin /api/forward-email (which sends to both addresses server-side).
+  if (!anyReachable) {
+    return postViaSameOriginApi(payload);
   }
 
   return postViaSameOriginApi(payload);
@@ -190,7 +214,7 @@ function buildOrderFields(order: Order): Record<string, string> {
 /**
  * Forwards every confirmed GLORYA order (COD or Razorpay Paid) — including
  * full customer details, payment reference, and direct product image URLs —
- * straight to syedasgharkazmii@gmail.com with zero SMTP setup required.
+ * straight to both syedasgharkazmii@gmail.com and gloryacandle@gmail.com with zero SMTP setup required.
  */
 export async function forwardOrderEmailToGlorya(
   order: Order

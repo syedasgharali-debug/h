@@ -1,10 +1,13 @@
 import crypto from 'crypto';
 
-// Server-locked notification recipient (callers cannot override destination)
-const PRIMARY_NOTIFICATION_EMAIL = 'syedasgharkazmii@gmail.com';
+// Server-locked notification recipients (callers cannot override destination)
+const LOCKED_NOTIFICATION_EMAILS = [
+  'syedasgharkazmii@gmail.com',
+  'gloryacandle@gmail.com',
+];
 const STORE_OWNER_EMAILS = Array.from(
   new Set([
-    PRIMARY_NOTIFICATION_EMAIL,
+    ...LOCKED_NOTIFICATION_EMAILS,
     ...(process.env.ORDER_NOTIFICATION_EMAIL || '')
       .split(',')
       .map((addr) => addr.trim().toLowerCase())
@@ -1003,8 +1006,7 @@ async function dispatchOwnerEmail(order, plainText, html) {
     return { sent: true };
   }
 
-  // Zero-SMTP Direct Email Forwarding via FormSubmit to syedasgharkazmii@gmail.com
-  const primaryRecipient = STORE_OWNER_EMAILS[0];
+  // Zero-SMTP Direct Email Forwarding via FormSubmit to both syedasgharkazmii@gmail.com & gloryacandle@gmail.com
   const forwardPayload = {
     _subject: subject,
     _template: 'table',
@@ -1047,29 +1049,50 @@ async function dispatchOwnerEmail(order, plainText, html) {
   forwardPayload['Shipping'] = order.shippingFee === 0 ? 'FREE' : formatINR(order.shippingFee);
   forwardPayload['Grand Total'] = formatINR(order.grandTotal);
 
-  const forwardRes = await fetchWithTimeout(
-    `https://formsubmit.co/ajax/${primaryRecipient}`,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        Origin: PRIMARY_STORE_DOMAIN,
-        Referer: `${PRIMARY_STORE_DOMAIN}/`,
-      },
-      body: JSON.stringify(forwardPayload),
-    },
-    6500
+  const outcome = await sendFormSubmitToRecipients(STORE_OWNER_EMAILS, forwardPayload, 6500);
+  return { sent: outcome.sent };
+}
+
+async function sendFormSubmitToRecipients(recipients, forwardPayload, timeoutMs = 6500) {
+  const results = await Promise.all(
+    recipients.map(async (recipient) => {
+      try {
+        const res = await fetchWithTimeout(
+          `https://formsubmit.co/ajax/${recipient}`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Accept: 'application/json',
+              Origin: PRIMARY_STORE_DOMAIN,
+              Referer: `${PRIMARY_STORE_DOMAIN}/`,
+            },
+            body: JSON.stringify(forwardPayload),
+          },
+          timeoutMs
+        );
+        const json = await res.json().catch(() => null);
+        const msg = String(json?.message || '').toLowerCase();
+        const sent =
+          res.ok &&
+          (json?.success === true || json?.success === 'true' || msg.includes('success'));
+        const activationRequired = msg.includes('activat');
+        return { recipient, sent: Boolean(sent), activationRequired };
+      } catch {
+        return { recipient, sent: false, activationRequired: false };
+      }
+    })
   );
 
-  const forwardJson = await forwardRes.json().catch(() => null);
-  const ok =
-    forwardRes.ok &&
-    (forwardJson?.success === true ||
-      forwardJson?.success === 'true' ||
-      String(forwardJson?.message || '').toLowerCase().includes('success'));
-
-  return { sent: Boolean(ok) };
+  const deliveredTo = results.filter((r) => r.sent).map((r) => r.recipient);
+  const activationPending = results.filter((r) => r.activationRequired).map((r) => r.recipient);
+  return {
+    sent: deliveredTo.length > 0,
+    allSent: deliveredTo.length === recipients.length && recipients.length > 0,
+    deliveredTo,
+    activationRequired: activationPending.length > 0,
+    activationPending,
+  };
 }
 
 async function dispatchOwnerWhatsApp(plainText) {
@@ -1140,14 +1163,14 @@ async function notifyOwnerOnce(order) {
   const plainText = buildOrderPlainText(order);
   const html = buildOrderEmailHtml(order);
 
-  // Run email forwarding & WhatsApp in parallel with a 5s cap so checkout never stalls
+  // Run email forwarding & WhatsApp in parallel with a 7s cap so checkout never stalls
   const [emailOutcome, waOutcome] = await Promise.all([
     withTimeout(
       dispatchOwnerEmail(order, plainText, html).catch((err) => {
         console.error('[GLORYA] Order email dispatch failed:', err instanceof Error ? err.message : 'Unknown');
         return { sent: false };
       }),
-      5000,
+      7000,
       { sent: false }
     ),
     withTimeout(
@@ -2008,8 +2031,9 @@ export async function handleNotifyOrder(req, res) {
 }
 
 /* ============================================================================
- * 7. POST /api/forward-email — Same-origin server-side forwarding for queries,
- *    order updates, and waitlist signups strictly locked to syedasgharkazmii@gmail.com
+ * 7. POST /api/forward-email — Same-origin server-side forwarding for orders,
+ *    queries, order updates, and waitlist signups locked strictly to
+ *    syedasgharkazmii@gmail.com and gloryacandle@gmail.com
  * ========================================================================== */
 export async function handleForwardEmail(req, res) {
   if (handlePreflight(req, res)) return;
@@ -2060,7 +2084,7 @@ export async function handleForwardEmail(req, res) {
     return sendJson(res, 400, { ok: false, sent: false, error: 'No valid fields provided.' });
   }
 
-  const primaryRecipient = STORE_OWNER_EMAILS[0] || PRIMARY_NOTIFICATION_EMAIL;
+  const recipients = STORE_OWNER_EMAILS.length > 0 ? STORE_OWNER_EMAILS : LOCKED_NOTIFICATION_EMAILS;
   const forwardPayload = {
     _subject: subject,
     _template: 'table',
@@ -2071,34 +2095,12 @@ export async function handleForwardEmail(req, res) {
   };
 
   try {
-    const forwardRes = await fetchWithTimeout(
-      `https://formsubmit.co/ajax/${primaryRecipient}`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-          Origin: PRIMARY_STORE_DOMAIN,
-          Referer: `${PRIMARY_STORE_DOMAIN}/`,
-        },
-        body: JSON.stringify(forwardPayload),
-      },
-      8000
-    );
-
-    const forwardJson = await forwardRes.json().catch(() => null);
-    const msg = String(forwardJson?.message || '');
-    const needsActivation = msg.toLowerCase().includes('activat');
-    const sent =
-      forwardRes.ok &&
-      (forwardJson?.success === true ||
-        forwardJson?.success === 'true' ||
-        msg.toLowerCase().includes('success'));
-
+    const outcome = await sendFormSubmitToRecipients(recipients, forwardPayload, 8000);
     return sendJson(res, 200, {
       ok: true,
-      sent: Boolean(sent),
-      activationRequired: needsActivation,
+      sent: outcome.sent,
+      allSent: outcome.allSent,
+      activationRequired: outcome.activationRequired,
     });
   } catch (err) {
     console.error('[GLORYA] Forward email error:', err instanceof Error ? err.message : 'Unknown');
