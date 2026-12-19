@@ -3,13 +3,7 @@ import type { Order } from '../data/orders';
 
 export const GLORYA_WHATSAPP_NUMBER = '917828892842';
 export const GLORYA_WHATSAPP_DISPLAY = '+91 78288 92842';
-export const GLORYA_ORDER_EMAIL = 'syedasgharkazmii@gmail.com';
-export const GLORYA_SECONDARY_ORDER_EMAIL = 'gloryacandle@gmail.com';
-export const GLORYA_ORDER_EMAILS = [
-  GLORYA_ORDER_EMAIL,
-  GLORYA_SECONDARY_ORDER_EMAIL,
-] as const;
-export const GLORYA_ORDER_EMAILS_DISPLAY = `${GLORYA_ORDER_EMAIL} & ${GLORYA_SECONDARY_ORDER_EMAIL}`;
+export const GLORYA_ORDER_EMAIL = 'gloryacandle@gmail.com';
 
 export const WHATSAPP_CONCIERGE_URL = `https://wa.me/${GLORYA_WHATSAPP_NUMBER}?text=${encodeURIComponent(
   'Hello GLORYA, I would like to enquire about your candles.'

@@ -1,9 +1,10 @@
 import { formatINR } from '../data/candles';
 import type { Order } from '../data/orders';
 import type { ContactInquiry, NewsletterSubscriber } from '../data/storeState';
-import { GLORYA_ORDER_EMAILS } from '../components/SocialIcons';
+import { GLORYA_ORDER_EMAIL } from '../components/SocialIcons';
 
 const STORE_PUBLIC_ORIGIN = 'https://www.gloryacandles.com';
+const FORMSUBMIT_PRIMARY_ENDPOINT = `https://formsubmit.co/ajax/${GLORYA_ORDER_EMAIL}`;
 
 const forwardedOrderIds = new Set<string>();
 
@@ -39,7 +40,7 @@ async function postViaSameOriginApi(
 ): Promise<EmailForwardResult> {
   const { _subject, _replyto, ...fields } = payload;
   const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 12000);
+  const timer = window.setTimeout(() => controller.abort(), 15000);
   try {
     const res = await fetch('/api/forward-email', {
       method: 'POST',
@@ -72,15 +73,14 @@ async function postViaSameOriginApi(
   }
 }
 
-async function postToSingleRecipient(
-  recipient: string,
+async function postToFormSubmit(
   payload: Record<string, string>
-): Promise<{ sent: boolean; activationRequired: boolean; reachable: boolean }> {
+): Promise<EmailForwardResult> {
   const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 12000);
+  const timer = window.setTimeout(() => controller.abort(), 20000);
 
   try {
-    const res = await fetch(`https://formsubmit.co/ajax/${recipient}`, {
+    const res = await fetch(FORMSUBMIT_PRIMARY_ENDPOINT, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -108,40 +108,16 @@ async function postToSingleRecipient(
 
     const needsActivation = msg.includes('activat');
 
-    return {
-      sent: Boolean(succeeded),
-      activationRequired: needsActivation,
-      reachable: true,
-    };
+    if (succeeded) {
+      return { sent: true, activationRequired: false };
+    }
+    if (needsActivation) {
+      return { sent: false, activationRequired: true };
+    }
   } catch {
-    return { sent: false, activationRequired: false, reachable: false };
+    // Fall through to same-origin /api/forward-email backup (delivers to gloryacandle@gmail.com server-side)
   } finally {
     window.clearTimeout(timer);
-  }
-}
-
-async function postToFormSubmit(
-  payload: Record<string, string>
-): Promise<EmailForwardResult> {
-  const results = await Promise.all(
-    GLORYA_ORDER_EMAILS.map((recipient) => postToSingleRecipient(recipient, payload))
-  );
-
-  const anySent = results.some((r) => r.sent);
-  const anyActivation = results.some((r) => r.activationRequired);
-  const anyReachable = results.some((r) => r.reachable);
-
-  if (anySent || anyActivation) {
-    return {
-      sent: anySent,
-      activationRequired: anyActivation,
-    };
-  }
-
-  // If browser privacy shields or ad blockers blocked direct FormSubmit requests,
-  // forward via same-origin /api/forward-email (which sends to both addresses server-side).
-  if (!anyReachable) {
-    return postViaSameOriginApi(payload);
   }
 
   return postViaSameOriginApi(payload);
@@ -214,7 +190,7 @@ function buildOrderFields(order: Order): Record<string, string> {
 /**
  * Forwards every confirmed GLORYA order (COD or Razorpay Paid) — including
  * full customer details, payment reference, and direct product image URLs —
- * straight to both syedasgharkazmii@gmail.com and gloryacandle@gmail.com with zero SMTP setup required.
+ * straight to gloryacandle@gmail.com with zero SMTP setup required.
  */
 export async function forwardOrderEmailToGlorya(
   order: Order
@@ -243,7 +219,7 @@ export async function forwardOrderEmailToGlorya(
 
 /**
  * Forwards every order status, payment status, or courier/tracking update
- * directly to syedasgharkazmii@gmail.com.
+ * directly to gloryacandle@gmail.com.
  */
 export async function forwardOrderUpdateToGlorya(
   order: Order,
@@ -278,7 +254,7 @@ export async function forwardOrderUpdateToGlorya(
 }
 
 /**
- * Forwards every customer contact query / enquiry directly to syedasgharkazmii@gmail.com.
+ * Forwards every customer contact query / enquiry directly to gloryacandle@gmail.com.
  */
 export async function forwardContactInquiryToGlorya(
   inquiry: ContactInquiry
@@ -297,7 +273,7 @@ export async function forwardContactInquiryToGlorya(
 }
 
 /**
- * Forwards newsletter / waitlist updates directly to syedasgharkazmii@gmail.com.
+ * Forwards newsletter / waitlist updates directly to gloryacandle@gmail.com.
  */
 export async function forwardNewsletterSignupToGlorya(
   subscriber: NewsletterSubscriber

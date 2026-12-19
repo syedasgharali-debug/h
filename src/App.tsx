@@ -476,7 +476,7 @@ export default function App() {
     };
   };
 
-  // Real Contact Inquiry Submission (Persisted to Admin Inbox + Forwarded to syedasgharkazmii@gmail.com)
+  // Real Contact Inquiry Submission (Persisted to Admin Inbox + Forwarded to gloryacandle@gmail.com)
   const handleSubmitContactInquiry = async (payload: {
     fullName: string;
     email: string;
