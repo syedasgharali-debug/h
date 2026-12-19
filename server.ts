@@ -5,6 +5,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import {
+  handleForwardEmail,
   handleNotifyOrder,
   handleRazorpayCreateOrder,
   handleRazorpayOrderStatus,
@@ -66,6 +67,11 @@ export function createApiApp() {
   // 6. COD order owner notification route
   app.all('/api/notify-order', (req: Request, res: Response) => {
     void handleNotifyOrder(req, res);
+  });
+
+  // 7. Same-origin email forwarding for contact queries, order updates & waitlist signups
+  app.all('/api/forward-email', (req: Request, res: Response) => {
+    void handleForwardEmail(req, res);
   });
 
   return app;

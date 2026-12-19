@@ -395,8 +395,8 @@ export function ContactPage({
       setErrorMsg('Please select or enter a subject.');
       return;
     }
-    if (message.trim().length < 10) {
-      setErrorMsg('Please enter a message of at least 10 characters so our studio can assist you.');
+    if (message.trim().length < 2) {
+      setErrorMsg('Please enter your message so our studio can assist you.');
       return;
     }
 
@@ -637,6 +637,7 @@ export function ContactPage({
                     </label>
                     <input
                       id="contact-name"
+                      name="fullName"
                       type="text"
                       required
                       value={fullName}
@@ -654,6 +655,7 @@ export function ContactPage({
                     </label>
                     <input
                       id="contact-email"
+                      name="email"
                       type="email"
                       required
                       value={email}
@@ -673,6 +675,7 @@ export function ContactPage({
                   </label>
                   <select
                     id="contact-subject"
+                    name="subject"
                     value={subject}
                     onChange={(e) => setSubject(e.target.value)}
                     className="w-full min-h-[46px] px-3.5 text-sm font-medium bg-[#FFFFFF] border border-[#171717] text-[#171717] focus:border-[#064E3B] focus:outline-none"
@@ -694,6 +697,7 @@ export function ContactPage({
                   </label>
                   <textarea
                     id="contact-message"
+                    name="message"
                     rows={5}
                     required
                     value={message}

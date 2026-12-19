@@ -1,10 +1,16 @@
 import crypto from 'crypto';
 
 // Server-locked notification recipient (callers cannot override destination)
-const STORE_OWNER_EMAILS = (process.env.ORDER_NOTIFICATION_EMAIL || 'syedasgharkazmii@gmail.com')
-  .split(',')
-  .map((addr) => addr.trim())
-  .filter((addr) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addr));
+const PRIMARY_NOTIFICATION_EMAIL = 'syedasgharkazmii@gmail.com';
+const STORE_OWNER_EMAILS = Array.from(
+  new Set([
+    PRIMARY_NOTIFICATION_EMAIL,
+    ...(process.env.ORDER_NOTIFICATION_EMAIL || '')
+      .split(',')
+      .map((addr) => addr.trim().toLowerCase())
+      .filter((addr) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addr)),
+  ])
+);
 
 const STORE_WHATSAPP_TO = (process.env.WHATSAPP_ORDER_TO || '917828892842').replace(/\D/g, '');
 
@@ -1042,7 +1048,7 @@ async function dispatchOwnerEmail(order, plainText, html) {
   forwardPayload['Grand Total'] = formatINR(order.grandTotal);
 
   const forwardRes = await fetchWithTimeout(
-    `https://formsubmit.co/ajax/${encodeURIComponent(primaryRecipient)}`,
+    `https://formsubmit.co/ajax/${primaryRecipient}`,
     {
       method: 'POST',
       headers: {
@@ -1053,7 +1059,7 @@ async function dispatchOwnerEmail(order, plainText, html) {
       },
       body: JSON.stringify(forwardPayload),
     },
-    4500
+    6500
   );
 
   const forwardJson = await forwardRes.json().catch(() => null);
@@ -1999,4 +2005,107 @@ export async function handleNotifyOrder(req, res) {
     emailSent: notify.emailSent,
     whatsappSent: notify.whatsappSent,
   });
+}
+
+/* ============================================================================
+ * 7. POST /api/forward-email — Same-origin server-side forwarding for queries,
+ *    order updates, and waitlist signups strictly locked to syedasgharkazmii@gmail.com
+ * ========================================================================== */
+export async function handleForwardEmail(req, res) {
+  if (handlePreflight(req, res)) return;
+  applyAllowedCors(req, res);
+  if (req.method !== 'POST') {
+    return sendJson(res, 405, { ok: false, sent: false, error: 'Method not allowed.' });
+  }
+  if (!isAllowedStoreOrigin(req)) {
+    return sendJson(res, 403, { ok: false, sent: false, error: 'Unauthorized request origin.' });
+  }
+  if (isRateLimited(getClientIp(req))) {
+    return sendJson(res, 429, { ok: false, sent: false, error: 'Too many requests. Please wait a moment.' });
+  }
+
+  let body;
+  try {
+    body = await readJsonBody(req, 64 * 1024);
+  } catch {
+    return sendJson(res, 413, { ok: false, sent: false, error: 'Request payload is too large.' });
+  }
+
+  if (!body || typeof body !== 'object') {
+    return sendJson(res, 400, { ok: false, sent: false, error: 'Invalid request body.' });
+  }
+
+  const subject = cleanStr(body.subject, 180) || 'GLORYA Storefront Notification';
+  const replyToRaw = cleanStr(body.replyTo, 160).toLowerCase();
+  const replyTo = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(replyToRaw) ? replyToRaw : undefined;
+
+  const rawFields = body.fields && typeof body.fields === 'object' ? body.fields : null;
+  if (!rawFields) {
+    return sendJson(res, 400, { ok: false, sent: false, error: 'Missing notification fields.' });
+  }
+
+  const sanitizedFields = {};
+  let fieldCount = 0;
+  for (const [k, v] of Object.entries(rawFields)) {
+    if (fieldCount >= 40) break;
+    const cleanKey = cleanStr(k, 80);
+    if (!cleanKey || cleanKey.startsWith('_')) continue;
+    const cleanVal = typeof v === 'string' ? v.trim().slice(0, 1500) : String(v ?? '').trim().slice(0, 500);
+    if (!cleanVal) continue;
+    sanitizedFields[cleanKey] = cleanVal;
+    fieldCount += 1;
+  }
+
+  if (fieldCount === 0) {
+    return sendJson(res, 400, { ok: false, sent: false, error: 'No valid fields provided.' });
+  }
+
+  const primaryRecipient = STORE_OWNER_EMAILS[0] || PRIMARY_NOTIFICATION_EMAIL;
+  const forwardPayload = {
+    _subject: subject,
+    _template: 'table',
+    _captcha: 'false',
+    _url: `${PRIMARY_STORE_DOMAIN}/`,
+    ...(replyTo ? { _replyto: replyTo } : {}),
+    ...sanitizedFields,
+  };
+
+  try {
+    const forwardRes = await fetchWithTimeout(
+      `https://formsubmit.co/ajax/${primaryRecipient}`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          Origin: PRIMARY_STORE_DOMAIN,
+          Referer: `${PRIMARY_STORE_DOMAIN}/`,
+        },
+        body: JSON.stringify(forwardPayload),
+      },
+      8000
+    );
+
+    const forwardJson = await forwardRes.json().catch(() => null);
+    const msg = String(forwardJson?.message || '');
+    const needsActivation = msg.toLowerCase().includes('activat');
+    const sent =
+      forwardRes.ok &&
+      (forwardJson?.success === true ||
+        forwardJson?.success === 'true' ||
+        msg.toLowerCase().includes('success'));
+
+    return sendJson(res, 200, {
+      ok: true,
+      sent: Boolean(sent),
+      activationRequired: needsActivation,
+    });
+  } catch (err) {
+    console.error('[GLORYA] Forward email error:', err instanceof Error ? err.message : 'Unknown');
+    return sendJson(res, 502, {
+      ok: false,
+      sent: false,
+      error: 'Unable to forward notification right now.',
+    });
+  }
 }

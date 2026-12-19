@@ -4,7 +4,7 @@ import type { ContactInquiry, NewsletterSubscriber } from '../data/storeState';
 import { GLORYA_ORDER_EMAIL } from '../components/SocialIcons';
 
 const STORE_PUBLIC_ORIGIN = 'https://www.gloryacandles.com';
-const FORMSUBMIT_AJAX_ENDPOINT = `https://formsubmit.co/ajax/${encodeURIComponent(GLORYA_ORDER_EMAIL)}`;
+const FORMSUBMIT_AJAX_ENDPOINT = `https://formsubmit.co/ajax/${GLORYA_ORDER_EMAIL}`;
 
 const forwardedOrderIds = new Set<string>();
 
@@ -35,6 +35,44 @@ export interface EmailForwardResult {
   activationRequired?: boolean;
 }
 
+async function postViaSameOriginApi(
+  payload: Record<string, string>
+): Promise<EmailForwardResult> {
+  const { _subject, _replyto, ...fields } = payload;
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 12000);
+  try {
+    const res = await fetch('/api/forward-email', {
+      method: 'POST',
+      cache: 'no-store',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({
+        subject: _subject || 'GLORYA Storefront Notification',
+        replyTo: _replyto,
+        fields,
+      }),
+      signal: controller.signal,
+    });
+    const data = (await res.json().catch(() => null)) as
+      | { sent?: boolean; activationRequired?: boolean }
+      | null;
+    if (res.ok && data) {
+      return {
+        sent: Boolean(data.sent),
+        activationRequired: Boolean(data.activationRequired),
+      };
+    }
+    return { sent: false };
+  } catch {
+    return { sent: false };
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
 async function postToFormSubmit(
   payload: Record<string, string>
 ): Promise<EmailForwardResult> {
@@ -51,10 +89,7 @@ async function postToFormSubmit(
       body: JSON.stringify({
         _template: 'table',
         _captcha: 'false',
-        _url:
-          typeof window !== 'undefined' && window.location.href.startsWith('http')
-            ? window.location.href
-            : `${STORE_PUBLIC_ORIGIN}/`,
+        _url: `${STORE_PUBLIC_ORIGIN}/`,
         ...payload,
       }),
       signal: controller.signal,
@@ -64,25 +99,28 @@ async function postToFormSubmit(
       | { success?: boolean | string; message?: string }
       | null;
 
+    const msg = String(data?.message || '').toLowerCase();
     const succeeded =
       res.ok &&
       (data?.success === true ||
         data?.success === 'true' ||
-        String(data?.message || '').toLowerCase().includes('success'));
+        msg.includes('success'));
 
-    const needsActivation = String(data?.message || '')
-      .toLowerCase()
-      .includes('activat');
+    const needsActivation = msg.includes('activat');
 
-    if (succeeded || needsActivation) {
-      return { sent: true, activationRequired: needsActivation };
+    if (succeeded) {
+      return { sent: true, activationRequired: false };
     }
-    return { sent: false };
+    if (needsActivation) {
+      return { sent: false, activationRequired: true };
+    }
   } catch {
-    return { sent: false };
+    // Fall through to same-origin /api/forward-email backup (bypasses browser ad/tracker blockers)
   } finally {
     window.clearTimeout(timer);
   }
+
+  return postViaSameOriginApi(payload);
 }
 
 function buildOrderFields(order: Order): Record<string, string> {
